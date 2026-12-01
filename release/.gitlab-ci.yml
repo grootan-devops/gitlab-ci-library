@@ -242,6 +242,25 @@ Release:Prepare:
         echo ""
       } > release-pipeline.yml
       cat << 'CHILDEOF' >> release-pipeline.yml
+      .chart-registry-resolve:
+        script: &chart-registry-resolve |
+          chart_registry_resolve() {
+            if [[ -n "${CHART_REGISTRY:-}" ]]; then
+              # OCI registry (e.g. Harbor) — same CHART_REGISTRY/CHART_REPOSITORY used by Chart:Push.
+              PROD_CHART_REPO="${CHART_REPOSITORY}"
+              DEV_CHART_REPO="${CHART_REPOSITORY}${CHART_DEV_REPOSITORY_SUFFIX-/dev}"
+              if [[ -n "${CHART_REGISTRY_USERNAME:-}" && -n "${CHART_REGISTRY_PASSWORD:-}" ]]; then
+                if ! printf '%s' "${CHART_REGISTRY_PASSWORD}" | helm registry login "${CHART_REGISTRY}" --username "${CHART_REGISTRY_USERNAME}" --password-stdin >/dev/null 2>&1; then
+                  echo "ERROR: Chart registry authentication failed for ${CHART_REGISTRY}." >&2
+                  return 1
+                fi
+              fi
+            else
+              # GitLab's own Helm Package Registry.
+              PROD_CHART_REPO="stable"
+              DEV_CHART_REPO="dev"
+            fi
+          }
       Release:Verify:
         stage: verify
         image: ${TOOLKIT_BUILD_IMAGE_REPO}:${TOOLKIT_BUILD_IMAGE_TAG}
@@ -315,6 +334,7 @@ Release:Prepare:
               fi
               echo "   ✅ Preflight: Candidate image verified (${ACT_DIGEST})."
             fi
+          - *chart-registry-resolve
           - |
             # 2. Preflight Helm Chart
             HELM_ENABLED=$(jq -r '.artifacts.helm.enabled // false' candidate.json)
@@ -322,16 +342,8 @@ Release:Prepare:
               CHART_NAME=$(jq -r '.artifacts.helm.chart_name' candidate.json)
               RC_CHART_VER=$(jq -r '.artifacts.helm.rc_version' candidate.json)
               CHART_FOUND=false
+              chart_registry_resolve || exit 1
               if [[ -n "${CHART_REGISTRY:-}" ]]; then
-                # OCI registry (e.g. Harbor) — same CHART_REGISTRY/CHART_REPOSITORY used by Chart:Push.
-                PROD_CHART_REPO="${CHART_REPOSITORY}"
-                DEV_CHART_REPO="${CHART_REPOSITORY}${CHART_DEV_REPOSITORY_SUFFIX-/dev}"
-                if [[ -n "${CHART_REGISTRY_USERNAME:-}" && -n "${CHART_REGISTRY_PASSWORD:-}" ]]; then
-                  if ! printf '%s' "${CHART_REGISTRY_PASSWORD}" | helm registry login "${CHART_REGISTRY}" --username "${CHART_REGISTRY_USERNAME}" --password-stdin >/dev/null 2>&1; then
-                    echo "❌ PREFLIGHT ERROR: Chart registry authentication failed for ${CHART_REGISTRY}."
-                    exit 1
-                  fi
-                fi
                 for REPO in "${DEV_CHART_REPO}" "${PROD_CHART_REPO}"; do
                   if helm show chart "oci://${CHART_REGISTRY}/${REPO}/${CHART_NAME}" --version "${RC_CHART_VER}" >/dev/null 2>&1; then
                     CHART_FOUND=true
@@ -339,8 +351,7 @@ Release:Prepare:
                   fi
                 done
               else
-                # GitLab's own Helm Package Registry.
-                for CHANNEL in "dev" "stable"; do
+                for CHANNEL in "${DEV_CHART_REPO}" "${PROD_CHART_REPO}"; do
                   CHART_CHECK=$(curl --silent --head --write-out "%{http_code}" --output /dev/null -u "gitlab-ci-token:${CI_JOB_TOKEN}" --header "JOB-TOKEN: ${CI_JOB_TOKEN}" "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/helm/${CHANNEL}/charts/${CHART_NAME}-${RC_CHART_VER}.tgz" || true)
                   if [[ "${CHART_CHECK}" == "200" ]]; then
                     CHART_FOUND=true
@@ -505,17 +516,10 @@ Release:Prepare:
           - echo "🔍 Promoting Helm chart ${CHART_NAME}:${TAG} from RC ${RC_CHART_VER}..."
           - TEMP_DIR=$(mktemp -d)
           - DOWNLOADED=false
+          - *chart-registry-resolve
           - |
+            chart_registry_resolve || exit 1
             if [[ -n "${CHART_REGISTRY:-}" ]]; then
-              # OCI registry (e.g. Harbor) — same CHART_REGISTRY/CHART_REPOSITORY used by Chart:Push.
-              PROD_CHART_REPO="${CHART_REPOSITORY}"
-              DEV_CHART_REPO="${CHART_REPOSITORY}${CHART_DEV_REPOSITORY_SUFFIX-/dev}"
-              if [[ -n "${CHART_REGISTRY_USERNAME:-}" && -n "${CHART_REGISTRY_PASSWORD:-}" ]]; then
-                if ! printf '%s' "${CHART_REGISTRY_PASSWORD}" | helm registry login "${CHART_REGISTRY}" --username "${CHART_REGISTRY_USERNAME}" --password-stdin >/dev/null 2>&1; then
-                  echo "❌ ERROR: Chart registry authentication failed for ${CHART_REGISTRY}."
-                  exit 1
-                fi
-              fi
               for REPO in "${DEV_CHART_REPO}" "${PROD_CHART_REPO}"; do
                 if helm pull "oci://${CHART_REGISTRY}/${REPO}/${CHART_NAME}" --version "${RC_CHART_VER}" --destination "${TEMP_DIR}" >/dev/null 2>&1; then
                   DOWNLOADED=true
@@ -523,9 +527,6 @@ Release:Prepare:
                 fi
               done
             else
-              # GitLab's own Helm Package Registry.
-              PROD_CHART_REPO="stable"
-              DEV_CHART_REPO="dev"
               for CHANNEL in "${DEV_CHART_REPO}" "${PROD_CHART_REPO}"; do
                 if curl --silent --fail --location -u "gitlab-ci-token:${CI_JOB_TOKEN}" --header "JOB-TOKEN: ${CI_JOB_TOKEN}" -o "${TEMP_DIR}/${CHART_NAME}-${RC_CHART_VER}.tgz" "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/helm/${CHANNEL}/charts/${CHART_NAME}-${RC_CHART_VER}.tgz"; then
                   DOWNLOADED=true
