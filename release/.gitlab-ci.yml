@@ -273,6 +273,16 @@ Release:Prepare:
               [[ "${CODE}" == "200" ]]
             fi
           }
+      .chart-pull-at:
+        script: &chart-pull-at |
+          chart_pull_at() {
+            local VERSION="$1" REPO="$2" DESTINATION="$3"
+            if [[ -n "${CHART_REGISTRY:-}" ]]; then
+              helm pull "oci://${CHART_REGISTRY}/${REPO}/${CHART_NAME}" --version "${VERSION}" --destination "${DESTINATION}" >/dev/null 2>&1
+            else
+              curl --silent --fail --location -u "gitlab-ci-token:${CI_JOB_TOKEN}" --header "JOB-TOKEN: ${CI_JOB_TOKEN}" -o "${DESTINATION}/${CHART_NAME}-${VERSION}.tgz" "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/helm/${REPO}/charts/${CHART_NAME}-${VERSION}.tgz"
+            fi
+          }
       Release:Verify:
         stage: verify
         image: ${TOOLKIT_BUILD_IMAGE_REPO}:${TOOLKIT_BUILD_IMAGE_TAG}
@@ -520,23 +530,15 @@ Release:Prepare:
           - TEMP_DIR=$(mktemp -d)
           - DOWNLOADED=false
           - *chart-registry-resolve
+          - *chart-pull-at
           - |
             chart_registry_resolve || exit 1
-            if [[ -n "${CHART_REGISTRY:-}" ]]; then
-              for REPO in "${DEV_CHART_REPO}" "${PROD_CHART_REPO}"; do
-                if helm pull "oci://${CHART_REGISTRY}/${REPO}/${CHART_NAME}" --version "${RC_CHART_VER}" --destination "${TEMP_DIR}" >/dev/null 2>&1; then
-                  DOWNLOADED=true
-                  break
-                fi
-              done
-            else
-              for CHANNEL in "${DEV_CHART_REPO}" "${PROD_CHART_REPO}"; do
-                if curl --silent --fail --location -u "gitlab-ci-token:${CI_JOB_TOKEN}" --header "JOB-TOKEN: ${CI_JOB_TOKEN}" -o "${TEMP_DIR}/${CHART_NAME}-${RC_CHART_VER}.tgz" "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/helm/${CHANNEL}/charts/${CHART_NAME}-${RC_CHART_VER}.tgz"; then
-                  DOWNLOADED=true
-                  break
-                fi
-              done
-            fi
+            for REPO in "${DEV_CHART_REPO}" "${PROD_CHART_REPO}"; do
+              if chart_pull_at "${RC_CHART_VER}" "${REPO}" "${TEMP_DIR}"; then
+                DOWNLOADED=true
+                break
+              fi
+            done
           - |
             if [[ "${DOWNLOADED}" != "true" ]]; then
               echo "❌ ERROR: Candidate Helm chart '${CHART_NAME}:${RC_CHART_VER}' not found in registry (checked dev and stable)."
