@@ -242,6 +242,47 @@ Release:Prepare:
         echo ""
       } > release-pipeline.yml
       cat << 'CHILDEOF' >> release-pipeline.yml
+      .chart-registry-resolve:
+        script: &chart-registry-resolve |
+          chart_registry_resolve() {
+            if [[ -n "${CHART_REGISTRY:-}" ]]; then
+              # OCI registry (e.g. Harbor) — same CHART_REGISTRY/CHART_REPOSITORY used by Chart:Push.
+              PROD_CHART_REPO="${CHART_REPOSITORY}"
+              DEV_CHART_REPO="${CHART_REPOSITORY}${CHART_DEV_REPOSITORY_SUFFIX-/dev}"
+              if [[ -n "${CHART_REGISTRY_USERNAME:-}" && -n "${CHART_REGISTRY_PASSWORD:-}" ]]; then
+                if ! printf '%s' "${CHART_REGISTRY_PASSWORD}" | helm registry login "${CHART_REGISTRY}" --username "${CHART_REGISTRY_USERNAME}" --password-stdin >/dev/null 2>&1; then
+                  echo "ERROR: Chart registry authentication failed for ${CHART_REGISTRY}." >&2
+                  return 1
+                fi
+              fi
+            else
+              # GitLab's own Helm Package Registry.
+              PROD_CHART_REPO="stable"
+              DEV_CHART_REPO="dev"
+            fi
+          }
+      .chart-exists-at:
+        script: &chart-exists-at |
+          chart_exists_at() {
+            local VERSION="$1" REPO="$2"
+            if [[ -n "${CHART_REGISTRY:-}" ]]; then
+              helm show chart "oci://${CHART_REGISTRY}/${REPO}/${CHART_NAME}" --version "${VERSION}" >/dev/null 2>&1
+            else
+              local CODE
+              CODE=$(curl --silent --head --write-out "%{http_code}" --output /dev/null -u "gitlab-ci-token:${CI_JOB_TOKEN}" --header "JOB-TOKEN: ${CI_JOB_TOKEN}" "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/helm/${REPO}/charts/${CHART_NAME}-${VERSION}.tgz" || true)
+              [[ "${CODE}" == "200" ]]
+            fi
+          }
+      .chart-pull-at:
+        script: &chart-pull-at |
+          chart_pull_at() {
+            local VERSION="$1" REPO="$2" DESTINATION="$3"
+            if [[ -n "${CHART_REGISTRY:-}" ]]; then
+              helm pull "oci://${CHART_REGISTRY}/${REPO}/${CHART_NAME}" --version "${VERSION}" --destination "${DESTINATION}" >/dev/null 2>&1
+            else
+              curl --silent --fail --location -u "gitlab-ci-token:${CI_JOB_TOKEN}" --header "JOB-TOKEN: ${CI_JOB_TOKEN}" -o "${DESTINATION}/${CHART_NAME}-${VERSION}.tgz" "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/helm/${REPO}/charts/${CHART_NAME}-${VERSION}.tgz"
+            fi
+          }
       Release:Verify:
         stage: verify
         image: ${TOOLKIT_BUILD_IMAGE_REPO}:${TOOLKIT_BUILD_IMAGE_TAG}
@@ -315,6 +356,8 @@ Release:Prepare:
               fi
               echo "   ✅ Preflight: Candidate image verified (${ACT_DIGEST})."
             fi
+          - *chart-registry-resolve
+          - *chart-exists-at
           - |
             # 2. Preflight Helm Chart
             HELM_ENABLED=$(jq -r '.artifacts.helm.enabled // false' candidate.json)
@@ -322,18 +365,18 @@ Release:Prepare:
               CHART_NAME=$(jq -r '.artifacts.helm.chart_name' candidate.json)
               RC_CHART_VER=$(jq -r '.artifacts.helm.rc_version' candidate.json)
               CHART_FOUND=false
-              for CHANNEL in "dev" "stable"; do
-                CHART_CHECK=$(curl --silent --head --write-out "%{http_code}" --output /dev/null -u "gitlab-ci-token:${CI_JOB_TOKEN}" --header "JOB-TOKEN: ${CI_JOB_TOKEN}" "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/helm/${CHANNEL}/charts/${CHART_NAME}-${RC_CHART_VER}.tgz" || true)
-                if [[ "${CHART_CHECK}" == "200" ]]; then
+              chart_registry_resolve || exit 1
+              for REPO in "${DEV_CHART_REPO}" "${PROD_CHART_REPO}"; do
+                if chart_exists_at "${RC_CHART_VER}" "${REPO}"; then
                   CHART_FOUND=true
                   break
                 fi
               done
               if [[ "${CHART_FOUND}" != "true" ]]; then
-                echo "❌ PREFLIGHT ERROR: Candidate Helm chart '${CHART_NAME}-${RC_CHART_VER}.tgz' not found in registry (dev or stable)!"
+                echo "❌ PREFLIGHT ERROR: Candidate Helm chart '${CHART_NAME}:${RC_CHART_VER}' not found in registry (dev or stable)!"
                 exit 1
               fi
-              echo "   ✅ Preflight: Candidate Helm chart '${CHART_NAME}-${RC_CHART_VER}.tgz' verified."
+              echo "   ✅ Preflight: Candidate Helm chart '${CHART_NAME}:${RC_CHART_VER}' verified."
             fi
           - |
             # 3. Preflight Generic Packages
@@ -484,46 +527,57 @@ Release:Prepare:
           - RC_CHART_VER=$(jq -r '.artifacts.helm.rc_version' candidate.json)
           - EXP_SHA=$(jq -r '.artifacts.helm.sha256' candidate.json)
           - echo "🔍 Promoting Helm chart ${CHART_NAME}:${TAG} from RC ${RC_CHART_VER}..."
-          - TEMP_CHART=$(mktemp)
+          - TEMP_DIR=$(mktemp -d)
           - DOWNLOADED=false
+          - *chart-registry-resolve
+          - *chart-pull-at
           - |
-            for CHANNEL in "dev" "stable"; do
-              if curl --silent --fail --location -u "gitlab-ci-token:${CI_JOB_TOKEN}" --header "JOB-TOKEN: ${CI_JOB_TOKEN}" -o "${TEMP_CHART}" "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/helm/${CHANNEL}/charts/${CHART_NAME}-${RC_CHART_VER}.tgz"; then
+            chart_registry_resolve || exit 1
+            for REPO in "${DEV_CHART_REPO}" "${PROD_CHART_REPO}"; do
+              if chart_pull_at "${RC_CHART_VER}" "${REPO}" "${TEMP_DIR}"; then
                 DOWNLOADED=true
                 break
               fi
             done
           - |
             if [[ "${DOWNLOADED}" != "true" ]]; then
-              echo "❌ ERROR: Candidate Helm package '${CHART_NAME}-${RC_CHART_VER}.tgz' not found in registry (checked dev and stable channels)."
+              echo "❌ ERROR: Candidate Helm chart '${CHART_NAME}:${RC_CHART_VER}' not found in registry (checked dev and stable)."
               exit 1
             fi
-          - ACT_SHA=$(sha256sum "${TEMP_CHART}" | cut -d' ' -f1)
           - |
+            RC_TGZ="${TEMP_DIR}/${CHART_NAME}-${RC_CHART_VER}.tgz"
+            if [[ ! -f "${RC_TGZ}" ]]; then
+              echo "❌ ERROR: Pulled chart package not found at expected path ${RC_TGZ}."
+              exit 1
+            fi
+            ACT_SHA=$(sha256sum "${RC_TGZ}" | cut -d' ' -f1)
             if [[ -n "${EXP_SHA}" && "${ACT_SHA}" != "${EXP_SHA}" ]]; then
               echo "❌ ERROR: Helm package SHA256 mismatch (${ACT_SHA} vs expected ${EXP_SHA})."
               exit 1
             fi
-          - PROMOTE_DIR=$(mktemp -d)
-          - tar -xzf "${TEMP_CHART}" -C "${PROMOTE_DIR}"
-          - rm -f "${TEMP_CHART}"
-          - helm package "${PROMOTE_DIR}/${CHART_NAME}" --version "${TAG}" --app-version "${TAG}"
-          - rm -rf "${PROMOTE_DIR}"
+          - tar -xzf "${TEMP_DIR}/${CHART_NAME}-${RC_CHART_VER}.tgz" -C "${TEMP_DIR}"
+          - helm package "${TEMP_DIR}/${CHART_NAME}" --version "${TAG}" --app-version "${TAG}"
+          - rm -rf "${TEMP_DIR}"
           - STABLE_TGZ="${CHART_NAME}-${TAG}.tgz"
-          - STABLE_SHA=$(sha256sum "${STABLE_TGZ}" | cut -d' ' -f1)
-          - STABLE_URL="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/helm/api/stable/charts"
+          - *chart-exists-at
           - |
-            CHECK_HTTP=$(curl --silent --head --write-out "%{http_code}" --output /dev/null -u "gitlab-ci-token:${CI_JOB_TOKEN}" --header "JOB-TOKEN: ${CI_JOB_TOKEN}" "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/helm/stable/charts/${CHART_NAME}-${TAG}.tgz" || true)
-            if [[ "${CHECK_HTTP}" == "200" ]]; then
+            if chart_exists_at "${TAG}" "${PROD_CHART_REPO}"; then
               echo "✅ Stable chart ${CHART_NAME}:${TAG} already exists in registry. Skipping upload."
               exit 0
             fi
           - echo "🚀 Publishing stable chart package ${STABLE_TGZ}..."
           - |
-            HTTP_CODE=$(curl --silent --show-error --write-out "%{http_code}" --output /dev/null --request POST -u "gitlab-ci-token:${CI_JOB_TOKEN}" --header "JOB-TOKEN: ${CI_JOB_TOKEN}" --form "chart=@${STABLE_TGZ}" "${STABLE_URL}")
-            if [[ "${HTTP_CODE}" != "200" && "${HTTP_CODE}" != "201" ]]; then
-              echo "❌ ERROR: Failed to publish stable chart ${STABLE_TGZ} (HTTP ${HTTP_CODE})."
-              exit 1
+            if [[ -n "${CHART_REGISTRY:-}" ]]; then
+              if ! helm push "${STABLE_TGZ}" "oci://${CHART_REGISTRY}/${PROD_CHART_REPO}" >/dev/null 2>&1; then
+                echo "❌ ERROR: Failed to publish stable chart ${STABLE_TGZ} to OCI registry."
+                exit 1
+              fi
+            else
+              HTTP_CODE=$(curl --silent --show-error --write-out "%{http_code}" --output /dev/null --request POST -u "gitlab-ci-token:${CI_JOB_TOKEN}" --header "JOB-TOKEN: ${CI_JOB_TOKEN}" --form "chart=@${STABLE_TGZ}" "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/helm/api/${PROD_CHART_REPO}/charts")
+              if [[ "${HTTP_CODE}" != "200" && "${HTTP_CODE}" != "201" ]]; then
+                echo "❌ ERROR: Failed to publish stable chart ${STABLE_TGZ} (HTTP ${HTTP_CODE})."
+                exit 1
+              fi
             fi
           - echo "✅ Helm chart ${CHART_NAME}:${TAG} published successfully."
         artifacts:

@@ -7,6 +7,19 @@ To upgrade, apply every section after your pinned version up to the target, olde
 Newer sections are split into **Required** (the upgrade breaks or misbehaves without it),
 **Recommended** (aligns an existing project with the current standards) and **Verify**.
 
+## [1.13.3...1.13.4] - 2026-12-01
+
+No required action. Projects with `CHART_REGISTRY` set (OCI registries such as Harbor) fail `Release:Verify`'s "Preflight Helm Chart" step and `Chart:Promote` with `not found in registry (dev or stable)`, even though the chart exists at the configured OCI registry; move to 1.13.4.
+Projects that do not set `CHART_REGISTRY` are unaffected and keep identical behavior.
+
+### Recommended
+
+- Update every `include` of this library from `1.13.3` to `1.13.4` if your project sets `CHART_REGISTRY`.
+
+### Verify
+
+- Release pipelines for projects with `CHART_REGISTRY` set complete `Release:Verify`'s Helm chart preflight check and `Chart:Promote` successfully against the configured OCI registry instead of failing on GitLab's Helm Package Registry.
+
 ## 1.13.3
 
 No required action. Projects on 1.13.0–1.13.2 fail child release pipeline creation on `Release:Transaction` (`downstream_pipeline_creation_failed`); move to 1.13.3.

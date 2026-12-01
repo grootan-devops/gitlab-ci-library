@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.13.4] - 2026-12-01
+
+### Fixed
+
+- `Release:Verify`'s "Preflight Helm Chart" step and the generated `Chart:Promote` job in `release/.gitlab-ci.yml` now branch on `CHART_REGISTRY` the same way `Chart:Push` (`chart/.gitlab-ci.yml`) already does. Previously both unconditionally checked/pulled/published against GitLab's own Helm Package Registry (`packages/helm/{dev,stable}/charts/...`), so any project publishing its chart to an OCI registry (e.g. Harbor) via `CHART_REGISTRY` failed `Release:Verify` with `PREFLIGHT ERROR: Candidate Helm chart ... not found in registry (dev or stable)` even though the chart existed and had already been deployed successfully from that registry. `Chart:Promote`'s SHA-256 checksum verification against `candidate.json` is unchanged; projects that don't set `CHART_REGISTRY` keep the original GitLab Package Registry behavior unmodified.
+
 ## [1.13.3] - 2026-11-28
 
 ### Fixed
