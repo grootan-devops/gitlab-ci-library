@@ -73,7 +73,6 @@ variables:
   # RELEASE_VERSION_SUFFIX: ""
   # RELEASE_VERSION: ""
   # HELM_TEST_VALUES: ""
-  # ADDITIONAL_RELEASE_ARTIFACT: ""
   #
   # --- GitOps Deployment: ArgoCD ---
   # ARGOCD_SERVER: "argocd.example.com"
@@ -1603,31 +1602,39 @@ Trivy:Cache:Warm:
         for ((i=0; i<PKG_COUNT; i++)); do
           PKG_PATH=$(yq eval ".packages[$i].path" "${RELEASE_PACKAGES_FILE}")
           PKG_NAME=$(yq eval ".packages[$i].package" "${RELEASE_PACKAGES_FILE}")
-          PKG_STABLE=$(yq eval ".packages[$i].stable // true" "${RELEASE_PACKAGES_FILE}")
-          PKG_REQUIRED=$(yq eval ".packages[$i].required // true" "${RELEASE_PACKAGES_FILE}")
-          PKG_RELEASE_ASSET=$(yq eval ".packages[$i].release_asset // false" "${RELEASE_PACKAGES_FILE}")
+          PKG_STABLE=$(yq eval ".packages[$i].stable" "${RELEASE_PACKAGES_FILE}")
+          [[ "${PKG_STABLE}" == "null" || -z "${PKG_STABLE}" ]] && PKG_STABLE="true"
+          PKG_REQUIRED=$(yq eval ".packages[$i].required" "${RELEASE_PACKAGES_FILE}")
+          [[ "${PKG_REQUIRED}" == "null" || -z "${PKG_REQUIRED}" ]] && PKG_REQUIRED="true"
 
           if [[ -z "${PKG_PATH}" || "${PKG_PATH}" == "null" ]]; then
             echo "❌ ERROR: packages[$i].path is missing in ${RELEASE_PACKAGES_FILE}."
             exit 1
           fi
+          CLEAN_PKG_PATH="${PKG_PATH%/}"
           if [[ -z "${PKG_NAME}" || "${PKG_NAME}" == "null" ]]; then
-            PKG_NAME="$(basename "${PKG_PATH}")"
+            PKG_NAME="$(basename "${CLEAN_PKG_PATH}")"
           fi
 
-          if [[ ! -f "${PKG_PATH}" ]]; then
+          UPLOAD_SOURCE_PATH="${PKG_PATH}"
+          TEMP_TAR_CREATED=false
+          if [[ -d "${PKG_PATH}" ]]; then
+            UPLOAD_SOURCE_PATH="$(mktemp -d)/$(basename "${CLEAN_PKG_PATH}").tar.gz"
+            tar -czf "${UPLOAD_SOURCE_PATH}" -C "$(dirname "${CLEAN_PKG_PATH}")" "$(basename "${CLEAN_PKG_PATH}")"
+            TEMP_TAR_CREATED=true
+          elif [[ ! -f "${PKG_PATH}" ]]; then
             if [[ "${PKG_REQUIRED}" == "true" ]]; then
-              echo "❌ ERROR: Declared required package file '${PKG_PATH}' does not exist."
+              echo "❌ ERROR: Declared required package path '${PKG_PATH}' does not exist."
               exit 1
             else
-              echo "ℹ️ Skipping optional package '${PKG_PATH}' (file not found in this job output)."
+              echo "ℹ️ Skipping optional package '${PKG_PATH}' (path not found in this job output)."
               continue
             fi
           fi
 
-          PKG_FILENAME="$(basename "${PKG_PATH}")"
-          PKG_SHA=$(sha256sum "${PKG_PATH}" | cut -d' ' -f1)
-          PKG_SIZE=$(stat -c%s "${PKG_PATH}" 2>/dev/null || stat -f%z "${PKG_PATH}" 2>/dev/null || wc -c < "${PKG_PATH}" | tr -d ' ')
+          PKG_FILENAME="$(basename "${UPLOAD_SOURCE_PATH}")"
+          PKG_SHA=$(sha256sum "${UPLOAD_SOURCE_PATH}" | cut -d' ' -f1)
+          PKG_SIZE=$(stat -c%s "${UPLOAD_SOURCE_PATH}" 2>/dev/null || stat -f%z "${UPLOAD_SOURCE_PATH}" 2>/dev/null || wc -c < "${UPLOAD_SOURCE_PATH}" | tr -d ' ')
 
           UPLOAD_URL="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/${PKG_NAME}/${RC_VER}/${PKG_FILENAME}"
           echo "🚀 Publishing RC package '${PKG_NAME}' (${PKG_FILENAME}) version '${RC_VER}' to Generic Package Registry..."
@@ -1644,19 +1651,23 @@ Trivy:Cache:Warm:
               echo "   ✅ Package already exists in registry with identical SHA256. Skipping upload."
             else
               echo "   ⚠️ Package exists with different SHA256 (${EXISTING_SHA} vs ${PKG_SHA}). Overwriting RC upload..."
-              HTTP_CODE=$(curl --silent --show-error --write-out "%{http_code}" --output /dev/null --header "JOB-TOKEN: ${CI_JOB_TOKEN}" --upload-file "${PKG_PATH}" "${UPLOAD_URL}")
+              HTTP_CODE=$(curl --silent --show-error --write-out "%{http_code}" --output /dev/null --header "JOB-TOKEN: ${CI_JOB_TOKEN}" --upload-file "${UPLOAD_SOURCE_PATH}" "${UPLOAD_URL}")
               if [[ "${HTTP_CODE}" != "200" && "${HTTP_CODE}" != "201" ]]; then
                 echo "❌ ERROR: Failed to upload RC package '${PKG_FILENAME}' (HTTP ${HTTP_CODE})."
                 exit 1
               fi
             fi
           else
-            HTTP_CODE=$(curl --silent --show-error --write-out "%{http_code}" --output /dev/null --header "JOB-TOKEN: ${CI_JOB_TOKEN}" --upload-file "${PKG_PATH}" "${UPLOAD_URL}")
+            HTTP_CODE=$(curl --silent --show-error --write-out "%{http_code}" --output /dev/null --header "JOB-TOKEN: ${CI_JOB_TOKEN}" --upload-file "${UPLOAD_SOURCE_PATH}" "${UPLOAD_URL}")
             if [[ "${HTTP_CODE}" != "200" && "${HTTP_CODE}" != "201" ]]; then
               echo "❌ ERROR: Failed to upload RC package '${PKG_FILENAME}' (HTTP ${HTTP_CODE})."
               exit 1
             fi
             echo "   ✅ Uploaded successfully."
+          fi
+
+          if [[ "${TEMP_TAR_CREATED}" == "true" ]]; then
+            rm -rf "$(dirname "${UPLOAD_SOURCE_PATH}")"
           fi
 
           PKG_OS="${GOOS:-$(uname -s | tr '[:upper:]' '[:lower:]')}"
@@ -1677,7 +1688,6 @@ Trivy:Cache:Warm:
             --arg arch "${PKG_ARCH}" \
             --argjson stable "${PKG_STABLE}" \
             --argjson required "${PKG_REQUIRED}" \
-            --argjson release_asset "${PKG_RELEASE_ASSET}" \
             --arg url "${UPLOAD_URL}" \
             '{
               package: $name,
@@ -1689,7 +1699,6 @@ Trivy:Cache:Warm:
               platform: { os: $os, arch: $arch },
               stable: $stable,
               required: $required,
-              release_asset: $release_asset,
               source_url: $url
             }')
 

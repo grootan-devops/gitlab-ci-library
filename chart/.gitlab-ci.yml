@@ -332,13 +332,17 @@ Chart:Push:
     - |
       CHART_PACKAGE_FILE="${CHART_NAME}-${CHART_PUSH_VERSION}.tgz"
       [[ -f "${CHART_PACKAGE_FILE}" ]] || { echo "ERROR: Chart package ${CHART_PACKAGE_FILE} not found."; exit 1; }
+      IS_RC_CHART=false
+      if [[ -n "${RC_VERSION_SUFFIX:-}" || "${CHART_PUSH_VERSION}" == *-rc.* ]]; then
+        IS_RC_CHART=true
+      fi
       PUSH_REPO="${PROD_CHART_REPO}"
-      [[ -z "${RC_VERSION_SUFFIX:-}" ]] || PUSH_REPO="${DEV_CHART_REPO}"
+      [[ "${IS_RC_CHART}" != "true" ]] || PUSH_REPO="${DEV_CHART_REPO}"
       if [[ -z "${CHART_REGISTRY:-}" ]]; then
         PUSH_REPO="${HELM_CHANNEL:-${PUSH_REPO}}"
       fi
       chart_publish "${CHART_PACKAGE_FILE}" "${PUSH_REPO}"
-      if [[ -z "${RC_VERSION_SUFFIX:-}" && "${PUSH_REPO}" != "${DEV_CHART_REPO}" ]]; then
+      if [[ "${IS_RC_CHART}" != "true" && "${PUSH_REPO}" != "${DEV_CHART_REPO}" ]]; then
         if ! chart_publish "${CHART_PACKAGE_FILE}" "${DEV_CHART_REPO}"; then
           echo "WARNING: Optional dev mirror failed; the primary chart publish succeeded."
         fi

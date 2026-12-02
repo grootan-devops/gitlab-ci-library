@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-02
+
+### Added
+
+- `.release-packages-publish-rc` in `common/.gitlab-ci.yml` now supports directories in `.gitlab/release-packages.yml` (`path:` pointing to a directory), automatically creating a `.tar.gz` archive (`<dirname>.tar.gz`), publishing it as an RC Generic Package, and promoting it on `master` via `Release:Packages:Promote`.
+
+### Fixed
+
+- `Chart:Push` in `chart/.gitlab-ci.yml` now detects RC builds via `CHART_PUSH_VERSION` (`*-rc.*`) in addition to `RC_VERSION_SUFFIX`. Previously `Common:Init` did not export `RC_VERSION_SUFFIX` into `init.env`, so `Chart:Push` treated every RC chart as a non-RC build, pushed to `stable`, and then mirrored a second copy to `dev` (leaving 2 `.tgz` files per RC Helm package).
+- `.release-packages-publish-rc` in `common/.gitlab-ci.yml` now preserves explicit `false` values for `stable` and `required` in `.gitlab/release-packages.yml` instead of coercing them to `true` via `yq`'s `// true` operator.
+
+### Removed
+
+- Removed `ADDITIONAL_RELEASE_ARTIFACT` support from `common/.gitlab-ci.yml` and `release/.gitlab-ci.yml`; use `.gitlab/release-packages.yml` (which now supports both files and directories) for all custom RC and release packages.
+- Removed the unused `release_asset` field from `.gitlab/release-packages.yml` metadata generation and `Release:Packages:Promote`.
+
 ## [1.13.4] - 2026-12-01
 
 ### Fixed
