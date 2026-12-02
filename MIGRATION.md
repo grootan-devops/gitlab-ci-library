@@ -7,6 +7,22 @@ To upgrade, apply every section after your pinned version up to the target, olde
 Newer sections are split into **Required** (the upgrade breaks or misbehaves without it),
 **Recommended** (aligns an existing project with the current standards) and **Verify**.
 
+## 2.0.0
+
+### Required
+
+- **Replace `ADDITIONAL_RELEASE_ARTIFACT` with `.gitlab/release-packages.yml`:** `ADDITIONAL_RELEASE_ARTIFACT` has been removed from `Release:Upload`. Declare custom release files and directories in `.gitlab/release-packages.yml` and append `!reference [.release-packages-publish-rc, script]` to your build job (exporting `.release/` in `artifacts: paths:`).
+- **Remove `release_asset` from `.gitlab/release-packages.yml`:** The unused `release_asset` field has been removed.
+
+### Recommended
+
+- Update every `include` of this library from `1.13.4` to `2.0.0`.
+
+### Verify
+
+- MR pipelines run `Chart:Push` once to the `dev` channel (1 `.tgz` file per RC Helm package) and publish any `.gitlab/release-packages.yml` files or directory archives cleanly.
+- Master release pipelines run `Release:Packages:Promote` and `Release:Upload` without errors.
+
 ## [1.13.3...1.13.4] - 2026-12-01
 
 No required action. Projects with `CHART_REGISTRY` set (OCI registries such as Harbor) fail `Release:Verify`'s "Preflight Helm Chart" step and `Chart:Promote` with `not found in registry (dev or stable)`, even though the chart exists at the configured OCI registry; move to 1.13.4.

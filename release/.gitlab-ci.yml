@@ -220,7 +220,6 @@ Release:Prepare:
         echo "  IMAGE_DEV_REPOSITORY_SUFFIX: \"${IMAGE_DEV_REPOSITORY_SUFFIX}\""
         echo "  RELEASE_FLOATING_TAGS: \"${RELEASE_FLOATING_TAGS:-true}\""
         echo "  TEST_REPORT_DIR: \"${TEST_REPORT_DIR:-test-reports}\""
-        echo "  ADDITIONAL_RELEASE_ARTIFACT: \"${ADDITIONAL_RELEASE_ARTIFACT}\""
         echo "  CONSOLIDATED_RELEASE_CHANGELOG_FILE_NAME: \"${CONSOLIDATED_RELEASE_CHANGELOG_FILE_NAME:-CONSOLIDATED_RELEASE_CHANGELOG.md}\""
         echo "  CONSOLIDATED_README_FILE_NAME: \"${CONSOLIDATED_README_FILE_NAME:-CONSOLIDATED_README.md}\""
         echo "  IMAGE_README_MD_FILE_NAME: \"${IMAGE_README_MD_FILE_NAME:-IMAGE_README.md}\""
@@ -604,7 +603,6 @@ Release:Prepare:
               P_FILE=$(jq -r ".artifacts.packages[$i].filename" candidate.json)
               P_STABLE=$(jq -r ".artifacts.packages[$i].stable | if . == null then true else . end" candidate.json)
               P_REQ=$(jq -r ".artifacts.packages[$i].required | if . == null then true else . end" candidate.json)
-              P_ASSET=$(jq -r ".artifacts.packages[$i].release_asset // false" candidate.json)
               P_SHA=$(jq -r ".artifacts.packages[$i].sha256" candidate.json)
               P_URL=$(jq -r ".artifacts.packages[$i].source_url" candidate.json)
 
@@ -798,20 +796,6 @@ Release:Prepare:
               tar -czf "${TEST_REPORT_DIR:-test-reports}.tar.gz" "${TEST_REPORT_DIR:-test-reports}"
               file_upload "${TEST_REPORT_DIR:-test-reports}.tar.gz"
             fi
-          - |
-            # 6. Additional release artifacts
-            for ITEM in ${ADDITIONAL_RELEASE_ARTIFACT:-}; do
-              if [[ "${ITEM}" == "RELEASE_MIGRATION.md" ]]; then
-                continue
-              fi
-              if [[ -f "${ITEM}" ]]; then
-                file_upload "${ITEM}"
-              elif [[ -d "${ITEM}" ]]; then
-                TAR_FILE="${ITEM}.tar.gz"
-                tar -czf "${TAR_FILE}" -C "$(dirname "${ITEM}")" "$(basename "${ITEM}")"
-                file_upload "${TAR_FILE}"
-              fi
-            done
           - |
             if [[ ${#FAILED_UPLOADS[@]} -gt 0 ]]; then
               echo "❌ The following files failed to upload:"
