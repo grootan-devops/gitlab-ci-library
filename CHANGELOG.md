@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.13.5] - 2026-12-07
+
+### Changed
+
+- Default `TOOLKIT_IMAGE_TAG` bumped from `2.1.0` to `2.4.0` (adds AWS CLI to the shared toolkit image).
+
 ## [1.13.4] - 2026-12-01
 
 ### Fixed
