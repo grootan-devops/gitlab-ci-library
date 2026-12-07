@@ -7,6 +7,19 @@ To upgrade, apply every section after your pinned version up to the target, olde
 Newer sections are split into **Required** (the upgrade breaks or misbehaves without it),
 **Recommended** (aligns an existing project with the current standards) and **Verify**.
 
+## [1.13.4...1.13.5] - 2026-12-07
+
+No required action. Default `TOOLKIT_IMAGE_TAG` moved from `2.1.0` to `2.4.0` (adds the AWS CLI).
+Projects that set their own `TOOLKIT_IMAGE_TAG` are unaffected.
+
+### Recommended
+
+- Update every `include` of this library from `1.13.4` to `1.13.5` to pick up the new default toolkit image.
+
+### Verify
+
+- Jobs using the default toolkit image run against `grootantech/toolkit:2.4.0`.
+
 ## [1.13.3...1.13.4] - 2026-12-01
 
 No required action. Projects with `CHART_REGISTRY` set (OCI registries such as Harbor) fail `Release:Verify`'s "Preflight Helm Chart" step and `Chart:Promote` with `not found in registry (dev or stable)`, even though the chart exists at the configured OCI registry; move to 1.13.4.

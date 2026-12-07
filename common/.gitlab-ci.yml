@@ -116,7 +116,7 @@ variables:
   BUILDKIT_IMAGE_TAG: v0.35.0
 
   TOOLKIT_IMAGE_REPO: grootantech/toolkit
-  TOOLKIT_IMAGE_TAG: 2.1.0
+  TOOLKIT_IMAGE_TAG: 2.4.0
   MD_LINT_IMAGE_REPO: markdownlint/markdownlint
   MD_LINT_IMAGE_TAG: 0.18.1
   SONAR_SCANNER_CLI_IMAGE_REPO: sonarsource/sonar-scanner-cli
