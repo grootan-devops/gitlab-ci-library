@@ -7,6 +7,27 @@ To upgrade, apply every section after your pinned version up to the target, olde
 Newer sections are split into **Required** (the upgrade breaks or misbehaves without it),
 **Recommended** (aligns an existing project with the current standards) and **Verify**.
 
+## [1.13.5...1.13.6] - 2026-12-21
+
+No required action. The default runtime base image tags moved: `micro-root` 1.2.0 to 1.2.3, `micro-nginx` 1.2.2 to 1.2.6,
+`micro-python-3-12` 1.2.1 to 1.3.0, `micro-java-25` 1.3.1 to 1.4.1 and `micro-node-24` 1.2.1 to 1.3.1.
+The default `TOOLKIT_IMAGE_TAG` moved from `2.4.0` to `2.5.0`.
+`DOCKER_DIND_IMAGE_TAG` moved to `29.10.2-dind`, `BUILDKIT_IMAGE_TAG` to `v0.35.2` and `SONAR_SCANNER_CLI_IMAGE_TAG` to `12.5.0.4351_8.5.0`.
+Projects that set their own `*_MICRO_BASE_IMAGE_TAG`, `TOOLKIT_IMAGE_TAG` or these image tags are unaffected.
+
+### Recommended
+
+- Update every `include` of this library from `1.13.5` to `1.13.6` to pick up the new default base images.
+- Remove entries from `ignored-cves.yml` that `Image:Scan` reports under "Fixed items still in ignore list" after the upgrade.
+
+### Verify
+
+- Image builds run against the new base tags (see the `FROM` line of `Image:Build`).
+- `Chart:Check:README` still passes. The toolkit now ships helm-docs 1.15.1 (was 1.14.2); regenerate `chart/README.md` if the checksum differs.
+- `Node:Lint` and `Chart:Scan` run on Biome 2.6.11 and Trivy 0.77.0; new findings may appear.
+- The `Sonarqube` job runs on `sonar-scanner-cli` 12.5 (a minor bump); confirm the analysis still completes.
+- `Image:Scan` passes; entries for CVEs the new bases no longer carry are reported as stale and must be removed.
+
 ## [1.13.4...1.13.5] - 2026-12-07
 
 No required action. Default `TOOLKIT_IMAGE_TAG` moved from `2.1.0` to `2.4.0` (adds the AWS CLI).

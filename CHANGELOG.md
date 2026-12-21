@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.13.6] - 2026-12-21
+
+### Changed
+
+- Updated the default runtime base images in `common/.gitlab-ci.yml` to their latest stable releases:
+  - `grootantech/micro-root` from `1.2.0` to `1.2.3` (`MICRO_ROOT_BASE_IMAGE_TAG`)
+  - `grootantech/micro-nginx` from `1.2.2` to `1.2.6` (`NGINX_MICRO_BASE_IMAGE_TAG`)
+  - `grootantech/micro-python-3-12` from `1.2.1` to `1.3.0` (`PYTHON_312_MICRO_BASE_IMAGE_TAG`)
+  - `grootantech/micro-java-25` from `1.3.1` to `1.4.1` (`JAVA_25_MICRO_BASE_IMAGE_TAG`)
+  - `grootantech/micro-node-24` from `1.2.1` to `1.3.1` (`NODE_JS_24_MICRO_BASE_IMAGE_TAG`, RHEL 9.8 to 9.9)
+  - [`grootantech/toolkit`](https://github.com/grootan-devops/toolkit) from [`2.4.0` to `2.5.0`](https://github.com/grootan-devops/toolkit/compare/2.4.0...2.5.0) (`TOOLKIT_IMAGE_TAG`; Trivy 0.76.2 to 0.77.0, Biome 2.6.9 to 2.6.11, helm-docs 1.14.2 to 1.15.1, Helm 4.3.2 to 4.3.3)
+  - `docker` from `29.10.0-dind` to `29.10.2-dind` (`DOCKER_DIND_IMAGE_TAG`)
+  - [`moby/buildkit`](https://github.com/moby/buildkit) from `v0.35.0` to [`v0.35.2`](https://github.com/moby/buildkit/releases/tag/v0.35.2) (`BUILDKIT_IMAGE_TAG`)
+  - `sonarsource/sonar-scanner-cli` from `12.4.0.4321_8.4.0` to `12.5.0.4351_8.5.0` (`SONAR_SCANNER_CLI_IMAGE_TAG`)
+
+### Security
+
+- Node.js image builds no longer fail `Image:Scan` on `CVE-2026-136270` (glibc) and `CVE-2026-137201` (`semver`), which `micro-node-24:1.2.1` carries and `1.3.1` fixes.
+
 ## [1.13.5] - 2026-12-07
 
 ### Changed
