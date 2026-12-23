@@ -21,7 +21,7 @@ flowchart LR
 | `Go:Lint` | Job | `lint` | Comprehensive linting with `golangci-lint`. |
 | `Go:Security:Scan` | Job | `lint` | Static security audit with `gosec`. |
 | `.Go` | Template | `build` | Go build base image + cache configuration. |
-| `.Go:Test:Unit` | Template | `test` | Unit test runner with JUnit conversion. |
+| `.Go:Test:Unit` | Template | `test` | Base for the test job; collects `${TEST_REPORT_DIR}/junit.xml`. The project supplies the script. |
 
 ## Project rules
 

@@ -5,7 +5,7 @@ flowchart LR
     CI["Common:Init<br/>[stage: init]"] --> GSS["Git:Secret:Scan<br/>[stage: security]"]
 ```
 
-`Git:Secret:Scan` (stage `security`): Betterleaks secret detection across complete repository commit history. Detected secrets are masked from job logs.
+`Git:Secret:Scan` (stage `security`): Betterleaks secret detection over the commits of the merge request, and over the complete history in manual runs. Detected secrets are masked from job logs.
 
 A repository with findings already in its history — typically a fork — keeps the job and
 commits a `.betterleaksignore` at its root instead of disabling the scan. Each entry is the

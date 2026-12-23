@@ -5,6 +5,42 @@ All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-23
+
+### Added
+
+- `.gitlab/release-packages.yml` accepts folders: `.release-packages-publish-rc` packs a `path` that is a folder as `<folder>.tar.gz`, and `Release:Packages:Promote` publishes it with the release. `docs/modules/release-notify.md` describes the file.
+
+### Changed
+
+- Updated the default runtime base images in `common/.gitlab-ci.yml` to their latest stable releases:
+  - `grootantech/micro-root` from `1.2.3` to `1.2.4`
+  - `grootantech/micro-nginx` from `1.2.6` to `1.2.7`
+  - `grootantech/micro-python-3-12` from `1.3.0` to `1.3.2`
+  - `grootantech/micro-node-24` from `1.3.1` to `1.3.2`
+  - `grootantech/micro-java-25` from `1.4.1` to `1.4.2`
+- CI calls the github-ci-library 1.11.2 reusable workflows instead of 1.7.0.
+
+### Removed
+
+- `ADDITIONAL_RELEASE_ARTIFACT` in `common/.gitlab-ci.yml` and `release/.gitlab-ci.yml`. `.gitlab/release-packages.yml` publishes files and folders.
+- The unused `release_asset` field of `.gitlab/release-packages.yml` and `candidate.json`.
+- `Python:Lint:ISort` and `Python:Lint:PyCodeStyle` in `python/.gitlab-ci.yml`. Ruff sorts imports (`I`) and checks style (`E`, `W`), so `Python:Lint:Ruff` ran the same checks a second time, and the settings of the tools could contradict each other.
+
+### Fixed
+
+- `stable: false` and `required: false` in `.gitlab/release-packages.yml` are respected. `.release-packages-publish-rc` and `Candidate:Register` read them as `true`, so such a package was released, and a missing optional one failed the pipeline.
+- `Candidate:Register` finds a required package that has no `package` name under the name of its `path`, as it is published.
+- The GitLab Release and the Teams card carry the changelog and migration notes of the version again. `Candidate:Register` (`common/.gitlab-ci.yml`) records `Changelog:Check Existence` and `Migration:Check Existence`, so `Release:Upload` restores their files. The image digest and chart details in the notes come from `Image:Promote` and `Chart:Promote`, and name the released versions.
+- `Chart:Push` in `chart/.gitlab-ci.yml` publishes release candidates to the development repository or the `dev` channel. It read `RC_VERSION_SUFFIX`, which `Common:Init` does not export, so candidates went to production and were mirrored to `dev`. It now also recognises `-rc.` in `CHART_PUSH_VERSION`.
+- `Release:Verify` and `Chart:Promote` in `release/.gitlab-ci.yml` log in to a `CHART_REGISTRY` that is the project's own `CI_REGISTRY` with the job's credentials when no chart credentials are set, as `Chart:Push` does.
+- The documentation says what the templates do:
+  - `docs/pipeline-lifecycle.md`: manual workflows other than `deploy` and `release` do nothing on `master`; the `report` and `release` stages; the inputs, titles, admitted jobs and job counts of the `WORKFLOW` options; the edges of the merge request and scan diagrams.
+  - `docs/configuration.md`: `TARGET_VERSION` does not override the release version and `DEPLOY_TARGET` has no default; a missing chart candidate stops the release; `SKIP_CVE_SCAN`, `SCAN_FAIL_ON_WARNING`, `HADOLINT_IGNORE`, `TEST_REPORT_DIR` and `MASTER_BRANCH_REGEX` are listed.
+  - `docs/security.md`: a scan with only warnings succeeds; the example no longer waives an ID that the library already ignores, which failed the scan as a stale entry.
+  - `docs/project-jobs.md` and `docs/examples/`: the Python, Java and Go jobs extend the runtime anchor first, get their rules, and write `junit.xml` where it is collected; the check example includes the modules it needs; the Node.js example offers only the environments it deploys.
+  - `README.md` and `docs/modules/`: `Image:Build` restores the dependency cache only with a `cache:` block in the project; `Changelog:Lint` runs in `check`; `.Image:Test` runs after the push and needs `TEST_PATH`; what the monorepo files, the Java and Go test templates, the GitOps checks and `Git:Secret:Scan` do.
+
 ## [1.13.6] - 2026-12-21
 
 ### Changed

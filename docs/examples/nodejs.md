@@ -13,9 +13,6 @@ variables:
     options:
       - "komodo-dev"
       - "komodo-staging"
-      - "komodo-production"
-      - "argocd-dev"
-      - "argocd-staging"
       - "argocd-production"
     description: "Target platform and environment when running the 'deploy' workflow."
 

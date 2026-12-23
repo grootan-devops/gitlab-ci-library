@@ -64,9 +64,10 @@ library job, so a Go project declares no wrapper for it.
 
 ## `Project:Build` is optional
 
-`Project:Build` (`.Node:Build`, `.Python:Build`, …) is a skeleton with no script — stage,
-rules, cache and `needs` only — for a repository with a real compile or bundle step. Declare
-it only then, and supply the script and the artifact:
+`Project:Build` is for a repository with a real compile or bundle step; declare it only then.
+`.Node:Build` is a skeleton with no script — stage, rules, cache and `needs` only — so supply
+the script and the artifact. `.Python:Build` runs `uv build --offline` and `.Java:Build` runs
+`mvn clean install` unless the project sets its own script.
 
 ```yaml
 Project:Build:
@@ -82,7 +83,8 @@ Project:Build:
 ```
 
 A plain-JavaScript service with no `build` script declares neither `Project:Build` nor a unit
-test job; the dependency download still warms the cache that `Image:Build` restores. There is
+test job; the dependency download still warms the cache, which `Image:Build` restores when the project
+gives it a [`cache:` block](docker.md). There is
 no separate install job: the image installs production dependencies itself (see the
 [Dockerfile standards](docker.md)).
 
@@ -92,9 +94,12 @@ downloads, `Chart:*`, `Release:*` and the scanners — are not overridden.
 ```yaml
 # Python: no Project:Build for a containerised service
 Project:Unit:Test:
-  extends: .Python:Test:Unit
+  extends:
+    - .Python:12
+    - .Python:Test:Unit
   script:
-    - uv run pytest --cov --junitxml=junit.xml
+    - mkdir -p ${TEST_REPORT_DIR}
+    - uv run pytest --cov --junitxml=${TEST_REPORT_DIR}/junit.xml
 
 # Go
 Project:Unit:Test:
@@ -104,7 +109,9 @@ Project:Unit:Test:
 
 # Java
 Project:Build:
-  extends: .Java:Build
+  extends:
+    - .Java:25
+    - .Java:Build
   script:
     - mvn -B package -DskipTests
 ```

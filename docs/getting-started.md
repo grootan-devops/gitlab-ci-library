@@ -41,7 +41,7 @@ list of only `common`, the language module, `image/*` and `chart/` looks tidy an
 gives up SonarQube, secret scanning, licence compliance, SBOM and releases. `common` is
 required by every pipeline. Use the stack's own module in place of `nodejs` (`python`,
 `golang`, `java`); `image/.docker.gitlab-ci.yml` is the builder (`.buildah` is the
-alternative); secret scanning reads the whole git history. Move every include to a new
+alternative); secret scanning reads the commits of a merge request, and the whole git history in a manual run. Move every include to a new
 version together, and declare `WORKFLOW` to match the modules included (see
 [Pipeline lifecycle](pipeline-lifecycle.md#declaring-workflow-in-a-project)).
 

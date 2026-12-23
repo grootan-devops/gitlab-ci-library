@@ -4,8 +4,8 @@ Python service lifecycle management powered by `uv`, Ruff, and MyPy.
 
 Consumers define `Python:Dependency:Download` by extending `.Python:12` and
 `.Python:Dependency:Download`. This stack-scoped job warms the `.uv` cache under
-`PROJECT_CACHE_KEY`; `Image:Build` restores the same key and cache path for offline
-Dockerfile dependency installation. See the [complete Python example](../examples/python.md).
+`PROJECT_CACHE_KEY`; give `Image:Build` a `cache:` block with the same key and path for
+offline dependency installation in the Dockerfile. See the [complete Python example](../examples/python.md).
 
 The `.Python:12` CI anchor uses the toolkit's Python 3.12 build image (not the production
 micro image) and clears its container entrypoint with `entrypoint: [""]`.
@@ -20,8 +20,6 @@ flowchart LR
     CI --> PDD[".Python:Dependency:Download<br/>[stage: prepare]"]
     PDD --> PLR["Python:Lint:Ruff<br/>[stage: lint]"]
     PDD --> PLM["Python:Lint:MyPy<br/>[stage: lint]"]
-    PDD --> PLI["Python:Lint:ISort<br/>[stage: lint]"]
-    PDD --> PLP["Python:Lint:PyCodeStyle<br/>[stage: lint]"]
     PDD --> PTU[".Python:Test:Unit<br/>[stage: test]"]
     PDD --> PB[".Python:Build<br/>[stage: build]"]
 ```
@@ -32,19 +30,20 @@ flowchart LR
 | `.Python:Project:Version:Init` | Template | `.pre` | Extracts version from `pyproject.toml`. |
 | `.Python:Dependency:Download` | Template | `prepare` | Warms `.uv` cache via `uv sync --frozen --no-install-project --no-install-workspace`. |
 | `.Python:Build` | Template | `build` | Compiles wheel/sdist archives to `dist/` via `uv build --offline`. |
-| `Python:Lint:Ruff` | Job | `lint` | Ruff linting. |
-| `Python:Lint:MyPy` | Job | `lint` | Static type checking. |
-| `Python:Lint:ISort` | Job | `lint` | Import order formatting validation. |
-| `Python:Lint:PyCodeStyle` | Job | `lint` | PEP8 code style enforcement. |
+| `Python:Lint:Ruff` | Job | `lint` | `ruff check`: linting, import order and code style. |
+| `Python:Lint:MyPy` | Job | `lint` | `mypy`: static type checking. |
 | `.Python:Test:Unit` | Template | `test` | Unit test execution base with JUnit report collection. |
 
-All four `Python:Lint:*` jobs skip the `.venv` and `.uv` directories.
+Both `Python:Lint:*` jobs skip the `.venv` and `.uv` directories.
 
 ## Project rules
 
 - Install from the lockfile — `uv sync --frozen` or `pip install --require-hashes` — so CI
   cannot resolve a different tree than the one reviewed.
 - A containerised service has no build job: dependencies, then tests.
-- Linters (`ruff`, `mypy`) run standalone, without waiting on the dependency job.
+- The linters come from the toolkit image and see no installed packages: set
+  `ignore_missing_imports = true` for MyPy, or its missing imports fail the job.
+- Ruff also sorts imports and checks style: select its `I`, `E` and `W` rules in `pyproject.toml`. Its default
+  selection leaves most of `E` and `W` out.
 
 [Documentation index](../../README.md)
