@@ -1,6 +1,6 @@
 # mono
 
-- **Root Pipeline (`mono/.gitlab-ci.yml`)**: Includes common module and handles path-based child pipeline triggering.
-- **Child Pipeline (`common/.mono.gitlab-ci.yml`)**: Keeps `Common:Init` and release checks while setting rules to `when: always` for parent-triggered runs.
+- **Root Pipeline (`mono/.gitlab-ci.yml`)**: Sets the `trigger` stage and the pipeline name. The project declares the trigger job of each child, with its `rules: changes:`.
+- **Child Pipeline (`common/.mono.gitlab-ci.yml`)**: Sets the pipeline name and `when: always` for parent-triggered runs. Include it next to `common/.gitlab-ci.yml` and the modules the child needs.
 
 [Documentation index](../../README.md)

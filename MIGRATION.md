@@ -7,6 +7,39 @@ To upgrade, apply every section after your pinned version up to the target, olde
 Newer sections are split into **Required** (the upgrade breaks or misbehaves without it),
 **Recommended** (aligns an existing project with the current standards) and **Verify**.
 
+## [1.13.6...2.0.0] - 2026-12-23
+
+### Required
+
+- **`Python:Lint:ISort` and `Python:Lint:PyCodeStyle` are gone.** A project that overrides either job in its `.gitlab-ci.yml`,
+  for example to disable it, removes that block: without the template it is a job with no script, and GitLab refuses the pipeline.
+- **Candidate charts are only in the development repository** (`${CHART_REPOSITORY}/dev`) or the `dev` channel. An environment that
+  installs `-rc.` charts from the production repository or the `stable` channel changes its `repoURL`.
+  The chart credentials need push access to the development repository: until now a failed push there was only a warning.
+
+### Recommended
+
+- Let Ruff do the work of both. Its default selection leaves most of `E` and `W` out:
+
+  ```toml
+  [tool.ruff]
+  line-length = 110
+
+  [tool.ruff.lint]
+  extend-select = ["E", "W", "I"]
+  ```
+
+  Take `line-length` from `max-line-length` in the `[pycodestyle]` section, or from the isort settings. Ruff's rules for spaces
+  around operators and commas (`E2`) are still in preview: a formatter, `ruff format` or Black, covers them.
+- Delete `[tool.isort]`, the `[pycodestyle]` section of `setup.cfg` or `tox.ini`, and both packages from the dev dependencies.
+- Update every `include` of this library from `1.13.6` to `2.0.0`.
+
+### Verify
+
+- The `lint` stage shows `Python:Lint:Ruff` and `Python:Lint:MyPy`, and both pass.
+- After a merge request pipeline, the candidate chart is in the development repository and not in the production one.
+- The next GitLab Release shows the changelog and migration sections of its version, the image digest and the chart details.
+
 ## [1.13.5...1.13.6] - 2026-12-21
 
 No required action. The default runtime base image tags moved: `micro-root` 1.2.0 to 1.2.3, `micro-nginx` 1.2.2 to 1.2.6,

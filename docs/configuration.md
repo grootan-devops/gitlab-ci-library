@@ -19,15 +19,20 @@
 | `RELEASE_PACKAGES_FILE` | No | `.gitlab/release-packages.yml` | Path to declarative package configuration file opting build artifacts into Generic Package Registry lifecycle. |
 | `RELEASE_FLOATING_TAGS` | No | `"true"` | Controls whether `Image:Promote` applies SemVer-aware floating alias tags (`latest`, `MAJOR`, `MINOR`). Set to `"false"` to disable. |
 | `RELEASE_VERSION_SUFFIX` | No | — | Suffix appended to version (e.g. `backend` &rarr; `1.2.3-backend`). |
-| `TARGET_VERSION` | No | — | Unified target version/tag (e.g. `1.2.3`, `latest`). Used as: deployment version override in `deploy`, image tag in `image-scan`, remote chart version in `chart-scan`, or release version override. |
-| `DEPLOY_TARGET` | Manual deploy | `komodo-staging` | Target platform and environment when running manual `deploy` workflow. |
+| `TARGET_VERSION` | No | — | Unified target version/tag (e.g. `1.2.3`, `latest`). Used as: deployment version override in `deploy`, image tag in `image-scan` or remote chart version in `chart-scan`. |
+| `DEPLOY_TARGET` | Manual deploy | — | Target platform and environment when running manual `deploy` workflow. |
 | `HELM_TEST_VALUES` | No | — | YAML override content supplied to Helm lint and chart scan. |
 | `USE_DOCKER_BUILDX` | No | `"true"` | Set to `"true"` to build images using a dedicated Docker BuildKit container instance (supports multi-platform and advanced container builds). |
 | `SONAR_SCANNER_CLI_IMAGE_REPO` / `SONAR_SCANNER_CLI_IMAGE_TAG` | No | Set in `common/.gitlab-ci.yml` | Image for the `Sonarqube` job. |
 | `MD_LINT_IMAGE_REPO` / `MD_LINT_IMAGE_TAG` | No | Set in `common/.gitlab-ci.yml` | Image for `.MD:Lint`, `Changelog:Lint` and `Migration:Lint`. |
 | `TRIVY_IGNORE_CONFIG_FILE` | No | `ignored-cves.yml` | Path to CVE and license suppression configuration. |
 | `TRIVY_IGNORE_CVES` | No | `KSV-0011 ...` | Space-separated list of default suppressed K8s/IaC misconfiguration IDs. |
-| `TRIVY_IGNORED_LICENSE_CLASSIFICATIONS` | No | `notice,permissive,unencumbered` | Comma-separated Trivy license classifications `License:Scan` does not report. Accepts classification names or the groups `low` (notice, permissive, unencumbered), `medium` (reciprocal, unrecognized) and `high` (restricted). Waive an individual license in `ignored-cves.yml`. |
+| `TRIVY_IGNORED_LICENSE_CLASSIFICATIONS` | No | `notice,permissive,unencumbered` | Comma-separated Trivy license classifications that `License:Scan` reports without failing or warning. Accepts classification names or the groups `low` (notice, permissive, unencumbered), `medium` (reciprocal, unrecognized) and `high` (restricted). Waive an individual license in `ignored-cves.yml`. |
+| `SKIP_CVE_SCAN` | No | `false` | Skips the Trivy scans. For emergencies only. |
+| `SCAN_FAIL_ON_WARNING` | No | `false` | `"true"` ends a scan that has only warnings with exit code `2`. |
+| `HADOLINT_IGNORE` | No | — | Comma-separated Hadolint rules that `Docker:Lint` ignores, on top of the library's own. |
+| `TEST_REPORT_DIR` | No | `test-report` | Folder in which the unit test jobs collect `junit.xml`. |
+| `MASTER_BRANCH_REGEX` | No | `/^.*\/master$/` | Protected branches that release like the default branch. |
 | `RELEASE_MESSAGE_TEAMS_WORKFLOWS_URL` | Teams | — | Power Automate webhook URL(s) for release notification cards. |
 
 ## DevOps Reference & Platform Defaults
@@ -56,8 +61,8 @@ require their own explicit pair. Errors never switch the backend to GitLab packa
 - **Docker Hub**: set `CHART_REGISTRY=registry-1.docker.io` and `CHART_REPOSITORY=<namespace>`.
   A chart named `<chart>` uses `<namespace>/<chart>` for candidates and releases.
 - **Promotion**: pull a candidate, repackage at the release tag and publish to production.
-  Confirmed absence permits the existing warned working-tree fallback; lookup and pull
-  errors stop the release instead.
+  A missing candidate and lookup or pull errors stop the release: the working tree is never
+  packaged.
 
 With **`CHART_REGISTRY` unset or empty**, charts publish to the project's own
 [GitLab Helm Package Registry](https://docs.gitlab.com/user/packages/helm_repository/).
@@ -93,7 +98,7 @@ GitLab packages, even when a private dependency needs this separate login.
 
 Images use the **OCI container registry** — not the Package Registry. `IMAGE_REGISTRY` defaults to `CI_REGISTRY`, the pipeline's own project registry, so the default path needs no configuration.
 
-- **Target**: `${IMAGE_REGISTRY}/${IMAGE_REPOSITORY}${IMAGE_REPOSITORY_SUFFIX}:${TAG}`. When `IMAGE_REGISTRY` is unset, `Common:Init` defaults it to `CI_REGISTRY` and re-derives `IMAGE_REPOSITORY` to `${CI_PROJECT_PATH}` — any value not already rooted at the project path is replaced. Chart repositories are configured independently.
+- **Target**: `${IMAGE_REGISTRY}/${IMAGE_REPOSITORY}${IMAGE_REPOSITORY_SUFFIX}:${APP_PUSH_VERSION}`. When `IMAGE_REGISTRY` is unset, `Common:Init` defaults it to `CI_REGISTRY` and re-derives `IMAGE_REPOSITORY` to `${CI_PROJECT_PATH}` — any value not already rooted at the project path is replaced. Chart repositories are configured independently.
 - **Auth**: `.image-registry-login` runs `docker login` with the first credential that resolves — `IMAGE_REGISTRY_USERNAME` → `CI_REGISTRY_USER` → `gitlab-ci-token`, and `IMAGE_REGISTRY_PASSWORD` → `CI_REGISTRY_PASSWORD` → `CI_JOB_TOKEN`. For the project's own registry `CI_JOB_TOKEN` is always sufficient.
 - **Pushing to another project's registry requires an explicit credential.** `CI_JOB_TOKEN` only authenticates against the pipeline's own project, or one that allowlists it under **Settings → CI/CD → Token Access**. Otherwise set `IMAGE_REGISTRY_USERNAME` / `IMAGE_REGISTRY_PASSWORD` to a deploy token carrying `read_registry` + `write_registry` on the *target* project.
 - **Dependency proxy**: when `CI_DEPENDENCY_PROXY_*` are present, a second `docker login` authenticates the proxy so base images pull through it rather than from Docker Hub.

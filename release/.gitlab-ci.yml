@@ -249,8 +249,13 @@ Release:Prepare:
               # OCI registry (e.g. Harbor) — same CHART_REGISTRY/CHART_REPOSITORY used by Chart:Push.
               PROD_CHART_REPO="${CHART_REPOSITORY}"
               DEV_CHART_REPO="${CHART_REPOSITORY}${CHART_DEV_REPOSITORY_SUFFIX-/dev}"
-              if [[ -n "${CHART_REGISTRY_USERNAME:-}" && -n "${CHART_REGISTRY_PASSWORD:-}" ]]; then
-                if ! printf '%s' "${CHART_REGISTRY_PASSWORD}" | helm registry login "${CHART_REGISTRY}" --username "${CHART_REGISTRY_USERNAME}" --password-stdin >/dev/null 2>&1; then
+              local USERNAME="${CHART_REGISTRY_USERNAME:-}" PASSWORD="${CHART_REGISTRY_PASSWORD:-}"
+              if [[ "${CHART_REGISTRY}" == "${CI_REGISTRY:-}" && -z "${USERNAME}${PASSWORD}" ]]; then
+                USERNAME="${CI_REGISTRY_USER:-gitlab-ci-token}"
+                PASSWORD="${CI_REGISTRY_PASSWORD:-${CI_JOB_TOKEN:-}}"
+              fi
+              if [[ -n "${USERNAME}" && -n "${PASSWORD}" ]]; then
+                if ! printf '%s' "${PASSWORD}" | helm registry login "${CHART_REGISTRY}" --username "${USERNAME}" --password-stdin >/dev/null 2>&1; then
                   echo "ERROR: Chart registry authentication failed for ${CHART_REGISTRY}." >&2
                   return 1
                 fi
@@ -509,6 +514,18 @@ Release:Prepare:
                 fi
               fi
             fi
+          - |
+            {
+              echo "### 🐳 Container Image Registry Info"
+              echo '```'
+              echo "${PROD_IMAGE}:${TAG}@${ACT_DIGEST}"
+              echo '```'
+            } > "${IMAGE_INFO_FILE_NAME:-IMAGE_INFO.md}"
+        artifacts:
+          when: on_success
+          expire_in: 1 week
+          paths:
+            - "${IMAGE_INFO_FILE_NAME:-IMAGE_INFO.md}"
 
       Chart:Promote:
         stage: promote
@@ -559,6 +576,14 @@ Release:Prepare:
           - helm package "${TEMP_DIR}/${CHART_NAME}" --version "${TAG}" --app-version "${TAG}"
           - rm -rf "${TEMP_DIR}"
           - STABLE_TGZ="${CHART_NAME}-${TAG}.tgz"
+          - |
+            {
+              echo "### Helm Chart Package Info"
+              echo "- Name: ${CHART_NAME}"
+              echo "- Version: ${TAG}"
+              echo "- Registry: ${CHART_REGISTRY:-GitLab Helm Package Registry}"
+              echo "- Repository/channel: ${PROD_CHART_REPO}"
+            } > "${CHART_INFO_FILE_NAME:-CHART_INFO.md}"
           - *chart-exists-at
           - |
             if chart_exists_at "${TAG}" "${PROD_CHART_REPO}"; then
@@ -584,6 +609,7 @@ Release:Prepare:
           when: on_success
           paths:
             - "*.tgz"
+            - "${CHART_INFO_FILE_NAME:-CHART_INFO.md}"
 
       Release:Packages:Promote:
         stage: promote
@@ -664,7 +690,7 @@ Release:Prepare:
           - job: Release:Verify
             artifacts: true
           - job: Image:Promote
-            artifacts: false
+            artifacts: true
             optional: true
           - job: Chart:Promote
             artifacts: true
@@ -728,6 +754,13 @@ Release:Prepare:
                 else
                   echo "⚠️ WARNING: Optional artifacts from job #${JOB_ID} (${JOB_NAME}) not found. Skipping."
                 fi
+              fi
+            done
+          - |
+            # A project in a subfolder keeps its release notes there
+            for FILE in "${RELEASE_CHANGELOG_FILE_NAME:-RELEASE_CHANGELOG.md}" "${RELEASE_MIGRATION_FILE_NAME:-RELEASE_MIGRATION.md}"; do
+              if [[ ! -f "${FILE}" && -f "${PROJECT_PATH:-.}/${FILE}" ]]; then
+                cp "${PROJECT_PATH}/${FILE}" "${FILE}"
               fi
             done
           - |

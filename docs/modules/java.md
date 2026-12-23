@@ -11,7 +11,7 @@ flowchart LR
     JPVI[".Java:Project:Version:Init<br/>[stage: .pre]"] --> CI["Common:Init<br/>[stage: init]"]
     CI --> JDD[".Java:Dependency:Download<br/>[stage: prepare]"]
     JDD --> JB[".Java:Build<br/>[stage: build]"]
-    JDD --> JTU[".Java:Test:Unit<br/>[stage: test]"]
+    CI --> JTU[".Java:Test:Unit<br/>[stage: test]"]
 ```
 
 | Job / Template | Type | Stage | Description |
@@ -20,7 +20,7 @@ flowchart LR
 | `.Java:Project:Version:Init` | Template | `.pre` | Extracts `project.version` from `pom.xml`. |
 | `.Java:Dependency:Download` | Template | `prepare` | Runs `mvn dependency:go-offline --batch-mode --no-transfer-progress -T 1C` (non-interactive, parallel). |
 | `.Java:Build` | Template | `build` | Runs `mvn clean install` with the pulled `.m2` cache; needs `Java:Dependency:Download`. Combine with `.Java:25`. |
-| `.Java:Test:Unit` | Template | `test` | Maven test runner with Surefire XML report collection. |
+| `.Java:Test:Unit` | Template | `test` | Base for the test job; collects `${TEST_REPORT_DIR}/junit.xml`. The project supplies the script. |
 
 ## Project rules
 

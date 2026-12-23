@@ -20,6 +20,6 @@ flowchart LR
 | `Image:Push` | `push` | Publishes the image to the registry. |
 | `Image:Promote` | `release` | Release only. Copies the scanned candidate to the production repository with Crane (preserving source digest without mutation) and applies SemVer-aware tags for `latest`, `MAJOR` and `MINOR`. |
 | `Image:Scan` | `security` | Trivy CVE scan on local image tar (or pulls remote image in `image-scan` workflow). |
-| `.Image:Test` | `qa` | Runs `ci_image_test.sh` **inside the built image** before it is scanned or pushed. Opt-in: extend it only where the image has a contract worth asserting — entrypoint on `PATH`, `EXPOSE` port listening, process running as `10001`. GitHub's equivalent is `docker.yml` `test: true`. |
+| `.Image:Test` | `qa` | Runs `ci_image_test.sh` **inside the built image**, after the push and the scan. Opt-in, and it needs `TEST_PATH`, the folder with the script: without it the job only prints a message and passes. `TEST_IMAGE_SHELL` (default `bash`) is the shell in the image. Extend it only where the image has a contract worth asserting — entrypoint on `PATH`, `EXPOSE` port listening, process running as `10001`. GitHub's equivalent is `docker.yml` `test: true`. |
 
 [Dockerfile standards and examples](../docker.md) · [Documentation index](../../README.md)

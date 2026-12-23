@@ -31,9 +31,7 @@ Java:Dependency:Download:
 Project:Build:
   extends:
     - .Java:25
-  stage: build
-  cache:
-    policy: pull
+    - .Java:Build
   script:
     - mvn -o clean package -DskipTests
   artifacts:
@@ -43,13 +41,13 @@ Project:Build:
 
 Project:Unit:Test:
   extends:
-    - .Java:Test:Unit
     - .Java:25
+    - .Java:Test:Unit
   script:
     - mvn test
 ```
 
-`Project:Build` can instead extend the library template, which runs `mvn clean install`:
+Without a `script:`, `.Java:Build` runs `mvn clean install`:
 
 ```yaml
 Project:Build:

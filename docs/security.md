@@ -13,8 +13,8 @@ image:
 
 iac:
   chart:
-    - id: KSV-0016
-      reason: "Memory requests not required for batch workloads"
+    - id: KSV-0109
+      reason: "Matches a key name only; the ConfigMap holds no secret"
   terraform:
     - id: AVD-AWS-0001
       reason: "S3 bucket is private and only accessed via VPC endpoint"
@@ -36,7 +36,7 @@ sbom:
 ```
 
 > [!IMPORTANT]
-> **Reason Validation**: All `reason` fields must be **at least 10 characters** long and cannot contain placeholder terms (`todo`, `tbd`, `n/a`, `fix`, `none`, `test`, `temp`). Failing checks will fail the pipeline.
+> **Reason Validation**: All `reason` fields must be **at least 10 characters** long and cannot be just a placeholder (`todo`, `tbd`, `n/a`, `fix`, `none`, `test`, `temp`). Failing checks will fail the pipeline.
 > **License Scoping**: In `license:`, specify `package` to scope copyleft license exceptions to specific packages only (preventing future dependencies from being silently ignored). Set `package: "*"` or omit for global permissive exceptions.
 
 ---
@@ -49,7 +49,7 @@ All security scanning jobs evaluate results using standard status codes:
 | --- | --- | --- |
 | `0` | Clean scan — all checks passed. | Success ✅ |
 | `1` | Fixable vulnerabilities found, stale ignore entries, or invalid reasons. | Failed ❌ |
-| `2` | Warnings only — unfixable vulnerabilities or approved ignored entries. | Allowed Failure ⚠️ |
+| `2` | Warnings only — unfixable vulnerabilities or approved ignored entries. | Success ✅: the job exits with `0`, or with `2` when `SCAN_FAIL_ON_WARNING` is `"true"` |
 
 ## Reviewing a consumer repository
 

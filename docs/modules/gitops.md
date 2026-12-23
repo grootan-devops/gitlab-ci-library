@@ -1,6 +1,6 @@
 # deploy/gitops
 
-Multi-environment GitOps deployment generators for Komodo and ArgoCD using GitLab CI Component Inputs. Every deployment pipeline automatically executes mandatory pre-flight registry validation jobs in `stage: check` prior to running `stage: deploy`:
+Multi-environment GitOps deployment generators for Komodo and ArgoCD using GitLab CI Component Inputs. With `WORKFLOW=deploy`, registry validation jobs run in `stage: check` before `stage: deploy`. The manual deploy buttons of `full-pipeline` and merge request pipelines deploy what that pipeline has just built, without them:
 
 ```mermaid
 flowchart LR
@@ -103,7 +103,7 @@ include:
 - **Helm Mode**: If `gitops_chart_values_file` is specified, `gitops_chart_app_yq_path` is strictly mandatory. If `gitops_image_values_file` is also provided, `gitops_image_repo_yq_path` and `gitops_image_tag_yq_path` are both mandatory.
 - **Manifest Mode**: If `gitops_manifest_file` is specified, `gitops_new_image` is strictly mandatory. Direct container image update occurs without container name filtering.
 - **GitOps repository credentials**: Both components clone and push the GitOps repository with `gitops_repo_token` (username `gitops_repo_username`, default `oauth2`), falling back to the `GITOPS_REPO_TOKEN` / `GITOPS_REPO_USERNAME` CI/CD variables and then to `CI_JOB_TOKEN`. Use a token with `write_repository`, such as a project access token on the GitOps project, when the GitOps repository is another project and GitLab is older than 19 (`CI_JOB_TOKEN` cross-project push). Pass it as a masked variable, e.g. `gitops_repo_token: "$GITOPS_REPO_TOKEN"`.
-- **In-place edits**: the deploy jobs change only the text of each value they set; blank lines, spacing, comments and quoting in the GitOps file are kept. A key that does not exist yet is added through `yq`.
+- **In-place edits**: the deploy jobs change only the text of each value they set; blank lines, spacing, comments and quoting in the GitOps file are kept. A key that does not exist yet is added through `yq` for ArgoCD; for Komodo it is an error.
 - **Chart repoURL**: In Helm mode `Deploy:ArgoCD:<env>` writes `<gitops_chart_app_yq_path>.chart.repoURL` for the channel or OCI path that holds `TARGET_VERSION`, and `.chart.version` as `TARGET_VERSION`.
 
 [Documentation index](../../README.md)

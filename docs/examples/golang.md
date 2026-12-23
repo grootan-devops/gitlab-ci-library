@@ -22,7 +22,9 @@ include:
   - remote: 'https://raw.githubusercontent.com/grootan-devops/gitlab-ci-library/<version>/release/.gitlab-ci.yml'
 
 Project:Build:
-  extends: .Go
+  extends:
+    - .Go
+    - .build-test-rules
   variables:
     GOFLAGS: -mod=readonly
     GOPROXY: "off"
@@ -38,6 +40,7 @@ Project:Build:
 Project:Unit:Test:
   extends: .Go:Test:Unit
   script:
+    - mkdir -p ${TEST_REPORT_DIR}
     - go test ./... -v -json | go-junit-report > ${TEST_REPORT_DIR}/junit.xml
 ```
 

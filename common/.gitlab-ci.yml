@@ -2148,6 +2148,12 @@ Candidate:Register:
     - job: Image:Scan
       artifacts: true
       optional: true
+    - job: Changelog:Check Existence
+      artifacts: false
+      optional: true
+    - job: Migration:Check Existence
+      artifacts: false
+      optional: true
   script:
     - echo "📋 Assembling canonical candidate manifest for MR !${CI_MERGE_REQUEST_IID}..."
     - DOCKER_ENABLED=false
@@ -2199,6 +2205,17 @@ Candidate:Register:
     - REPORTS_JSON="[]"
     - |
       PIPELINE_JOBS=$(curl --silent --fail --header "JOB-TOKEN: ${CI_JOB_TOKEN}" "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/pipelines/${CI_PIPELINE_ID}/jobs?per_page=100" 2>/dev/null || echo "[]")
+    - |
+      # The release notes: the changelog and migration sections of this version
+      for NOTES_JOB_NAME in "Changelog:Check Existence" "Migration:Check Existence"; do
+        NOTES_JOB_ID=$(echo "${PIPELINE_JOBS}" | jq -r --arg name "${NOTES_JOB_NAME}" '[.[] | select(.name==$name and .status=="success")][0].id // empty')
+        if [[ -n "${NOTES_JOB_ID}" ]]; then
+          REPORTS_JSON=$(echo "${REPORTS_JSON}" | jq \
+            --arg id "${NOTES_JOB_ID}" \
+            --arg name "${NOTES_JOB_NAME}" \
+            '. + [{ name: "release_notes", job_id: ($id | tonumber), job_name: $name, path: "release_notes", required: false }]')
+        fi
+      done
     - |
       SBOM_JOB_ID=$(echo "${PIPELINE_JOBS}" | jq -r '[.[] | select(.name=="SBOM:Generate")][0].id // empty')
       if [[ -n "${SBOM_JOB_ID}" ]]; then

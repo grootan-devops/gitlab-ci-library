@@ -93,31 +93,6 @@ Python:Lint:MyPy:
   script:
     - mypy --exclude '(\.venv|\.uv)' ${PROJECT_PATH}
 
-Python:Lint:ISort:
-  stage: lint
-  extends:
-    - .Python:12
-    - .python-lint-common
-    - .lint-workflow-rules
-  script:
-    - isort --extend-skip .venv --extend-skip .uv ${PROJECT_PATH}
-    - |
-      if [ -n "$(git --no-pager diff)" ]; then
-        echo "Please run 'isort .' locally and push the changes"
-        exit 1
-      else
-        echo "isort check passed successfully."
-      fi
-
-Python:Lint:PyCodeStyle:
-  stage: lint
-  extends:
-    - .Python:12
-    - .python-lint-common
-    - .lint-workflow-rules
-  script:
-    - pycodestyle --exclude=.venv,.uv --show-source ${PROJECT_PATH}
-
 .Python:Test:Unit:
   stage: test
   extends:

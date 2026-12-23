@@ -21,10 +21,10 @@ flowchart LR
 | `push` | Publish candidate artifacts to dev registries | `Image:Push`, `Chart:Push` |
 | `security` | Trivy vulnerability, misconfiguration, license, secret scans | `Image:Scan`, `Chart:Scan`, `SBOM:Scan`, `Terraform:Scan`, `License:Scan`, `Git:Secret:Scan` |
 | `qa` | Quality gates, SonarQube analysis, container verification | `Sonarqube`, `Terraform:Module:Test`, `.Image:Test` |
-| `report` | Report aggregation & parsing | Reserved for multi-job metric collection |
+| `report` | Candidate manifest for the release | `Candidate:Register` |
 | `deploy` | GitOps repository updates & sync | `Deploy:Komodo:<env>`, `Deploy:ArgoCD:<env>` |
-| `release` | GitLab Release creation, Package Registry upload, artifact promotion | `Release:Upload`, `Release`, `Image:Promote`, `Chart:Promote` |
-| `notify` | Webhook notifications (Microsoft Teams Adaptive Cards) | `Release:Notification:Teams` |
+| `release` | GitLab Release creation, Package Registry upload, artifact promotion | `Release:Prepare`, `Release:Transaction`. The child pipeline it starts has stages of its own, with `Release:Verify`, `Image:Promote`, `Chart:Promote`, `Release:Packages:Promote`, `Release:Upload`, `Release` and `Release:Notification:Teams` |
+| `notify` | Webhook notifications (Microsoft Teams Adaptive Cards) | `Release:Notification:Teams`, in the release child pipeline |
 | `trigger` | Child pipeline orchestration for monorepos | Sub-project trigger jobs |
 | `destroy` | Infrastructure cleanup on pipeline failure | `Terraform:Module:Test:Destroy` |
 | `.post` | Final pipeline cleanup | Reserved |
@@ -38,7 +38,7 @@ dependency cache share one cache identity and path.
 | --- | --- | --- |
 | dependency download | Populate the dependency cache | compile, test or lint |
 | `Project:Build` | Compile or bundle; emit the artifact later jobs consume | install ad hoc, run tests |
-| `Project:Unit:Test` | Unit tests against the built artifact | rebuild from source |
+| `Project:Unit:Test` | Unit tests against the source tree | rebuild for packaging |
 
 - Interpreted stacks with nothing to compile go dependencies → test; leave out the build job
   rather than adding a no-op.
@@ -71,11 +71,11 @@ flowchart TD
 ```
 
 - **Silenced Feature Branches**: Direct pushes to developer branches (`dev`, `feature/*`) and MRs between non-master branches produce **0 pipelines**, eliminating wasteful runner consumption.
-- **Master Branch Protection (Manual Triggers)**: If `full-pipeline`, `image-build-and-push`, or `chart-build-and-push` are manually triggered on `master` or protected `*/master` via Web UI or API, `Common:Init` automatically forces a `-rc.<pipeline_id>` suffix on all image/chart versions and routes to the **dev registry** (`IMAGE_DEV_REPOSITORY_SUFFIX`). This prevents accidental overwrite of stable production artifacts.
+- **Master Branch Protection (Manual Triggers)**: Start manual workflows from a branch other than `master` or a protected `*/master`. There, `.verify-rules` leaves out every build, test, scan and push job, so only `deploy` and `release` do anything and a stable artifact cannot be overwritten.
 - **Dual Deployment Integration**:
   - **`WORKFLOW: full-pipeline`**: Deployment jobs (`Deploy:Komodo:<env>` and `Deploy:ArgoCD:<env>`) appear directly in `stage: deploy` with manual 1-click play buttons (`when: manual`, `allow_failure: true`) that automatically pick up `APP_PUSH_VERSION` / `CHART_PUSH_VERSION` / `TAG` from `Common:Init`.
   - **`WORKFLOW: deploy`**: Targeted on-demand deploy running automatically (`when: on_success`) for the specified `$DEPLOY_TARGET` after validating inputs in `stage: .pre` and verifying existing images/charts in `stage: check`.
-- **All upstream `needs:` dependencies** are configured with `optional: true` so single-focus workflows run independently without waiting on skipped stages.
+- **Most upstream `needs:` dependencies** are configured with `optional: true`, and only an upstream whose output a job cannot do without is not, so single-focus workflows run independently without waiting on skipped stages.
 
 ---
 
@@ -85,17 +85,18 @@ Triggered on demand via GitLab **Web UI (Run pipeline)** or **API triggers** usi
 
 | `WORKFLOW` Value | Dynamic Pipeline Title | Description | Key Inputs |
 | --- | --- | --- | --- |
-| `full-pipeline` *(default)* | `▶️ Manual Full Pipeline Run` | Runs the complete end-to-end build, test, scan, package, push, and deploy/release flow. | `TARGET_VERSION` *(optional)* |
-| `build` | `▶️ Build & Unit Test Verification` | Fast-track verification: resolves version, downloads dependencies, builds project, and executes unit tests without packaging images/charts. | — |
-| `check` | `▶️ Release Prerequisites & Conflict Check` | Standalone pre-flight guard: validates git tag availability, image tag, chart version in registry, chart docs, and dependencies without building. | — |
-| `deploy` | `▶️ Deploy to <TARGET>` | Triggers targeted GitOps deployment to a specified platform & environment without building. | `DEPLOY_TARGET` *(required)*, `TARGET_VERSION` *(optional)* |
-| `image-build-and-push` | `▶️ Container Image Build & Push` | Builds Dockerfile/Buildah, publishes image tags to registry, and runs CVE scan. | `TARGET_VERSION` *(optional)* |
+| `full-pipeline` *(default)* | `▶️ Manual Full Pipeline Run` | Runs the complete end-to-end build, test, scan, package and push flow, with manual deploy buttons. | `TARGET_VERSION` *(optional)* |
+| `build` | `▶️ Build & Unit Test` | Fast-track verification: resolves version, downloads dependencies, builds project, and executes unit tests without packaging images/charts. | — |
+| `check` | `▶️ Release & Artifact Conflict Checks` | Standalone pre-flight guard: validates git tag availability, image tag, chart version in registry, chart docs, and dependencies without building. | — |
+| `deploy` | `▶️ Deploy to <TARGET>` | Triggers targeted GitOps deployment to a specified platform & environment without building. | `DEPLOY_TARGET` *(required)*, `TARGET_VERSION` *(required)* |
+| `image-build-and-push` | `▶️ Container Image Build & Push` | Builds Dockerfile/Buildah, publishes image tags to registry, and runs CVE scan. | — |
 | `image-scan` | `▶️ Container Image Vulnerability Scan` | Authenticates and scans an existing remote image tag (stable `x.y.z` from prod, pre-release from dev). | `TARGET_VERSION` *(required)* |
-| `chart-build-and-push` | `▶️ Helm Chart Package & Push` | Runs `helm lint`, packages and publishes to configured OCI or, with no `CHART_REGISTRY`, GitLab packages (`dev` for candidates, `stable` for releases). Runs a config scan. Values linting and dependency checks are **excluded** — use `lint` / `check` for those. | `TARGET_VERSION` *(optional)* |
+| `chart-build-and-push` | `▶️ Helm Chart Package & Push` | Runs `helm lint`, packages and publishes to configured OCI or, with no `CHART_REGISTRY`, GitLab packages (`dev` for candidates, `stable` for releases). Runs a config scan. Values linting and dependency checks are **excluded** — use `lint` / `check` for those. | — |
 | `chart-scan` | `▶️ Helm Chart Security & Config Scan` | Renders and scans local chart files, or pulls `TARGET_VERSION` from the selected OCI/GitLab package backend. | `TARGET_VERSION` *(optional)*, `HELM_TEST_VALUES` *(optional)* |
 | `license-scanning` | `▶️ License Compliance Scan` | Audits local repository dependencies against open-source license compliance rules (always local). | — |
 | `sbom-scanning` | `▶️ SBOM Generation & Security Scan` | Generates CycloneDX `sbom.cdx.json` from local repository and scans component packages for CVEs. | `SBOM_FILE` *(optional)* |
 | `secret-scanning` | `▶️ Secret Scanning Security Audit` | Scans entire git history with Betterleaks for exposed API keys, secrets, and credentials (always local). | — |
+| `release` | — | Runs the release once more, on `master` or a protected `*/master` only. | — |
 | `sonarqube` | `▶️ SonarQube Code Quality Scan` | Runs `sonar-scanner` and checks quality gate metrics against SonarQube server. | — |
 | `lint` | `▶️ Code & Config Linting` | Executes language linters (Biome, Ruff, Hadolint, yamllint, etc.) on local workspace. | — |
 
@@ -119,13 +120,13 @@ Each workflow admits one class of work:
 
 | Workflow | Admits | Must not admit |
 | --- | --- | --- |
-| `check` | existence and drift checks: `Tag:Tag Existence`, `Changelog:Check Existence`, `Migration:Check Existence`, `Chart:Check Existence`, `Chart:Check:README`, `Chart:Check:Dependency`, `Image:Check Existence`, `Terraform:Check:README` | builds, pushes, scans, linters |
+| `check` | existence and drift checks: `Tag:Tag Existence`, `Common:Check:Library:Pin`, `Migration:Check Existence`, `Chart:Check Existence`, `Chart:Check:README`, `Chart:Check:Dependency`, `Image:Check Existence`, `Terraform:Check:README` | builds, pushes, scans, linters |
 | `lint` | linters only | existence or drift checks, dependency downloads, builds |
 | `build` | dependency download → `Project:Build` → `Project:Unit:Test` | image or chart packaging, pushes |
 | `image-build-and-push` | `build` plus `Image:Build`, `Image:Push`, `.Image:Test`, `Image:Scan` | chart jobs |
 | `chart-build-and-push` | `Chart:Lint`, `Chart:Check Existence`, `Chart:Check:README`, `Chart:Build`, `Chart:Push`, `Chart:Scan` | `Chart:Values:Lint`, `Chart:Check:Dependency`, application or image jobs |
-| `image-scan` / `chart-scan` | the matching `*:Scan` | existence checks, builds |
-| `sonarqube`, `secret-scanning`, `license-scanning`, `sbom-scanning` | their own jobs only | everything else |
+| `image-scan` / `chart-scan` | the matching `*:Scan` and `*:Check Existence` | builds |
+| `sonarqube`, `secret-scanning`, `license-scanning`, `sbom-scanning` | their own jobs only, and `Trivy:Cache:Warm` for the last two | everything else |
 | `deploy` | `Workflow:Validate:Variables`, `Validate:*`, `Deploy:*` | builds, scans |
 
 When a module must be included but one of its jobs does not apply, disable that job in the
@@ -144,22 +145,22 @@ Trivy:Cache:Warm:
 
 | # | Workflow / Trigger Mode | Trigger Source | Automatic? | Stage Count | Job Count | Scope & Primary Purpose |
 | --- | --- | --- | :---: | :---: | :---: | --- |
-| **1** | **MR to Protected Master** | `merge_request_event` to `master` / `*/master` (protected) | ✅ **Yes** | 10 | 27 | **Full Verification Suite**: Linters, unit tests, candidate container image & chart builds, CVE security scans, and SonarQube quality gate. |
-| **2** | **Production Release (Multi-Master)** | `push` / merge to `default_branch` (`master`) or protected `*/master` | ✅ **Yes** | 4 | 5 | **Lightweight Release Tagging & OCI Promotion**: Stamped on merge (~15s). Restores verification artifacts from MR, promotes candidate image/chart to prod via Crane & Helm, creates GitLab release, stamps Git tag, and alerts Teams. Zero builds/tests/scans. |
+| **1** | **MR to Protected Master** | `merge_request_event` to `master` / `*/master` (protected) | ✅ **Yes** | 11 | ~30 | **Full Verification Suite**: Linters, unit tests, candidate container image & chart builds, CVE security scans, and SonarQube quality gate. |
+| **2** | **Production Release (Multi-Master)** | `push` / merge to `default_branch` (`master`) or protected `*/master` | ✅ **Yes** | 3, then 5 in the child pipeline | 4, then 7 | **Lightweight Release Tagging & OCI Promotion**: Stamped on merge (~15s). Restores verification artifacts from MR, promotes candidate image/chart to prod via Crane & Helm, creates GitLab release, stamps Git tag, and alerts Teams. Zero builds/tests/scans. |
 | **3** | **Branch Push & Non-Master MR** | `push` to `dev` / `feature/*` or MR to `dev` | ❌ **No** | 0 | 0 | **Silenced / No Pipeline**: Prevents wasteful runner minute consumption on developer branch commits. |
 | **4** | **Deploy (Komodo / ArgoCD)** | `web` / `api` (`WORKFLOW: deploy`) | 🔘 **Manual** | 3 | 3 | **Targeted GitOps Deployment**: Validates target in `.pre`, verifies image/chart existence in `check`, and deploys directly without rebuilding. |
-| **5** | **Container Image Scan** | `web` / `api` (`WORKFLOW: image-scan`) | 🔘 **Manual** | 3 | 3 | **Remote Image Scan**: Validates `TARGET_VERSION` in `.pre`, checks existence in registry (`check`), and executes Trivy scan (`security`). |
-| **6** | **Helm Chart Scan** | `web` / `api` (`WORKFLOW: chart-scan`) | 🔘 **Manual** | 3 | 3 | **Helm Security Scan**: Validates chart target in `.pre`, checks existence (`check`), renders templates, and runs Trivy scan (`security`). |
+| **5** | **Container Image Scan** | `web` / `api` (`WORKFLOW: image-scan`) | 🔘 **Manual** | 4 | 4 | **Remote Image Scan**: Validates `TARGET_VERSION` in `.pre`, checks existence in registry (`check`), and executes Trivy scan (`security`). |
+| **6** | **Helm Chart Scan** | `web` / `api` (`WORKFLOW: chart-scan`) | 🔘 **Manual** | 4 | 4 | **Helm Security Scan**: Validates chart target in `.pre`, checks existence (`check`), renders templates, and runs Trivy scan (`security`). |
 | **7** | **Git Secret Scan** | `web` / `api` (`WORKFLOW: secret-scanning`) | 🔘 **Manual** | 1 | 1 | **Secret Audit**: Scans full git commit history for credentials and leaked tokens (isolated, zero `.pre` / `init` overhead). |
-| **8** | **License Compliance Scan** | `web` / `api` (`WORKFLOW: license-scanning`) | 🔘 **Manual** | 1 | 1 | **Open Source Audit**: Validates dependency licenses against compliance policies (isolated, zero `.pre` / `init` overhead). |
-| **9** | **SBOM Generation & Scan** | `web` / `api` (`WORKFLOW: sbom-scanning`) | 🔘 **Manual** | 2 | 2 | **SBOM Audit**: Generates CycloneDX SBOM and scans component inventory for vulnerabilities (isolated, zero `.pre` / `init` overhead). |
+| **8** | **License Compliance Scan** | `web` / `api` (`WORKFLOW: license-scanning`) | 🔘 **Manual** | 2 | 2 | **Open Source Audit**: Validates dependency licenses against compliance policies (isolated, zero `.pre` / `init` overhead). |
+| **9** | **SBOM Generation & Scan** | `web` / `api` (`WORKFLOW: sbom-scanning`) | 🔘 **Manual** | 3 | 3 | **SBOM Audit**: Generates CycloneDX SBOM and scans component inventory for vulnerabilities (isolated, zero `.pre` / `init` overhead). |
 | **10** | **SonarQube Analysis** | `web` / `api` (`WORKFLOW: sonarqube`) | 🔘 **Manual** | 1 | 1 | **Code Quality Gate**: Runs SonarScanner and checks coverage & quality gates (isolated, zero `.pre` / `init` overhead). |
 | **11** | **Multi-Linter Suite** | `web` / `api` (`WORKFLOW: lint`) | 🔘 **Manual** | 2 | 5 | **Unified Linting**: Executes Biome, Docker Hadolint, Helm lint, values lint, and changelog linters (isolated, zero `.pre` / `init` overhead). |
-| **12** | **Image Build & Push** | `web` / `api` (`WORKFLOW: image-build-and-push`) | 🔘 **Manual** | 7 | 8 | **Isolated Image Pipeline**: Builds container image, executes unit tests, scans, and pushes to registry. |
+| **12** | **Image Build & Push** | `web` / `api` (`WORKFLOW: image-build-and-push`) | 🔘 **Manual** | 7 | 9 | **Isolated Image Pipeline**: Builds container image, executes unit tests, scans, and pushes to registry. |
 | **13** | **Chart Build & Push** | `web` / `api` (`WORKFLOW: chart-build-and-push`) | 🔘 **Manual** | 7 | 8 | **Isolated Chart Pipeline**: Lints, packages, scans and publishes to the selected chart backend. Jobs: `Common:Init`, `Trivy:Cache:Warm`, `Chart:Lint`, `Chart:Check Existence`, `Chart:Check:README`, `Chart:Build`, `Chart:Push`, `Chart:Scan`. |
 | **14** | **Manual Full Pipeline** | `web` / `api` (`WORKFLOW: full-pipeline`) | 🔘 **Manual** | 10 | 26+ | **Manual End-to-End Run**: Full pipeline executed on demand with 1-click manual deploy buttons (`when: manual`) for instant GitOps deployment. |
 | **15** | **Build & Unit Test** | `web` / `api` (`WORKFLOW: build`) | 🔘 **Manual** | 5 | 5 | **Isolated Build**: Version resolution, dependency installation, project build, and unit tests without container/chart builds. |
-| **16** | **Release Prerequisites Check** | `web` / `api` (`WORKFLOW: check`) | 🔘 **Manual** | 3 | 7 | **Pre-flight Release Verification**: Verifies tag, remote image, remote chart, README sync, and dependency rules. |
+| **16** | **Release Prerequisites Check** | `web` / `api` (`WORKFLOW: check`) | 🔘 **Manual** | 3 | 8 | **Pre-flight Release Verification**: Verifies tag, library pins, remote image, remote chart, README sync, and dependency rules. |
 
 ---
 
@@ -190,18 +191,18 @@ flowchart TD
     subgraph Build_And_Test [Stage: build & test]
         NDD --> PB["Project:Build"]
         NDD --> PUT["Project:Unit:Test"]
-        PB & PUT --> IB["Image:Build"]
-        CL & CVL --> CB["Chart:Build"]
+        PB --> IB["Image:Build"]
+        CL --> CB["Chart:Build"]
         CI --> SG["SBOM:Generate"]
     end
 
     subgraph Security_And_QA [Stage: security & qa]
         IB --> IS["Image:Scan"]
-        CB --> CS["Chart:Scan"]
+        CL --> CS["Chart:Scan"]
         SG --> SS["SBOM:Scan"]
         CI --> GSS["Git:Secret:Scan"]
         CI --> LS["License:Scan"]
-        CI --> SQ["Sonarqube"]
+        PB & PUT --> SQ["Sonarqube"]
     end
 
     subgraph Pre_Release_Checks [Stage: check]
@@ -229,7 +230,7 @@ flowchart TD
 > 5. `Image:Promote` uses **Crane** for layerless OCI copy: copies candidate directly from dev to production preserving source digest without label mutation, and applies SemVer-aware alias tags (`latest`, `MAJOR`, `MINOR`).
 > 6. `Chart:Promote` pulls the candidate from the dev repository, verifies its SHA256 against `candidate.json`, and publishes to the production repository without fallback repackaging.
 > 7. `Release:Packages:Promote` promotes all declared packages in `.gitlab/release-packages.yml` to stable Generic Packages with SHA256 verification and idempotency.
-> 8. `Release:Upload` restores verification reports from exact producing job IDs recorded in `candidate.json` and publishes release assets idempotently.
+> 8. `Release:Upload` restores the release notes and verification reports from exact producing job IDs recorded in `candidate.json` and publishes release assets idempotently.
 > 9. `Release` creates the official GitLab Release page and Git tag `${TAG}`.
 > 10. `Release:Notification:Teams` sends an Adaptive Card release summary to Microsoft Teams.
 
@@ -281,11 +282,13 @@ flowchart LR
 ```mermaid
 flowchart LR
     subgraph Image_Scan ["WORKFLOW: image-scan"]
-        WVV1["Workflow:Validate:Variables<br/>[.pre]"] --> ICE1["Image:Check Existence<br/>[check]"] --> IS1["Image:Scan (Trivy Remote)<br/>[security]"]
+        WVV1["Workflow:Validate:Variables<br/>[.pre]"] --> ICE1["Image:Check Existence<br/>[check]"]
+        TCW1["Trivy:Cache:Warm<br/>[prepare]"] --> IS1["Image:Scan (Trivy Remote)<br/>[security]"]
     end
 
     subgraph Chart_Scan ["WORKFLOW: chart-scan"]
-        WVV2["Workflow:Validate:Variables<br/>[.pre]"] --> CCE1["Chart:Check Existence<br/>[check]"] --> CS1["Chart:Scan (Trivy Config)<br/>[security]"]
+        WVV2["Workflow:Validate:Variables<br/>[.pre]"] --> CCE1["Chart:Check Existence<br/>[check]"]
+        TCW2["Trivy:Cache:Warm<br/>[prepare]"] --> CS1["Chart:Scan (Trivy Config)<br/>[security]"]
     end
 
     subgraph Secret_Scan ["WORKFLOW: secret-scanning"]
