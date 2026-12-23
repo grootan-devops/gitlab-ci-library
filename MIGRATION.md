@@ -38,6 +38,7 @@ Newer sections are split into **Required** (the upgrade breaks or misbehaves wit
   around operators and commas (`E2`) are still in preview: a formatter, `ruff format` or Black, covers them.
 - Delete `[tool.isort]`, the `[pycodestyle]` section of `setup.cfg` or `tox.ini`, and both packages from the dev dependencies.
 - Update every `include` of this library from `1.13.6` to `2.0.0`.
+- Remove entries from `ignored-cves.yml` that the image scan reports as stale after the upgrade: the new base images carry fewer findings.
 
 ### Verify
 

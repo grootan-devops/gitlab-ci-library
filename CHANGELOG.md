@@ -11,6 +11,16 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `.gitlab/release-packages.yml` accepts folders: `.release-packages-publish-rc` packs a `path` that is a folder as `<folder>.tar.gz`, and `Release:Packages:Promote` publishes it with the release. `docs/modules/release-notify.md` describes the file.
 
+### Changed
+
+- Updated the default runtime base images in `common/.gitlab-ci.yml` to their latest stable releases:
+  - `grootantech/micro-root` from `1.2.3` to `1.2.4`
+  - `grootantech/micro-nginx` from `1.2.6` to `1.2.7`
+  - `grootantech/micro-python-3-12` from `1.3.0` to `1.3.2`
+  - `grootantech/micro-node-24` from `1.3.1` to `1.3.2`
+  - `grootantech/micro-java-25` from `1.4.1` to `1.4.2`
+- CI calls the github-ci-library 1.11.2 reusable workflows instead of 1.7.0.
+
 ### Removed
 
 - `ADDITIONAL_RELEASE_ARTIFACT` in `common/.gitlab-ci.yml` and `release/.gitlab-ci.yml`. `.gitlab/release-packages.yml` publishes files and folders.
