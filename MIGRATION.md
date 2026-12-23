@@ -7,7 +7,7 @@ To upgrade, apply every section after your pinned version up to the target, olde
 Newer sections are split into **Required** (the upgrade breaks or misbehaves without it),
 **Recommended** (aligns an existing project with the current standards) and **Verify**.
 
-## [1.13.6...2.0.0] - 2026-12-23
+## 2.0.0
 
 ### Required
 
