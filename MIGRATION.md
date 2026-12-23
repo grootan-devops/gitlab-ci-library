@@ -16,6 +16,11 @@ Newer sections are split into **Required** (the upgrade breaks or misbehaves wit
 - **Candidate charts are only in the development repository** (`${CHART_REPOSITORY}/dev`) or the `dev` channel. An environment that
   installs `-rc.` charts from the production repository or the `stable` channel changes its `repoURL`.
   The chart credentials need push access to the development repository: until now a failed push there was only a warning.
+- **`ADDITIONAL_RELEASE_ARTIFACT` is gone.** List its files and folders in `.gitlab/release-packages.yml`
+  ([fields](docs/modules/release-notify.md#release-packages)) and add `!reference [.release-packages-publish-rc, script]` to the
+  build job. The release ignores the old variable without an error.
+- Remove `release_asset` from `.gitlab/release-packages.yml`; nothing reads it.
+- Check `stable: false` and `required: false` in that file: they now work, so such a package is no longer released, and may be missing.
 
 ### Recommended
 
@@ -38,6 +43,7 @@ Newer sections are split into **Required** (the upgrade breaks or misbehaves wit
 
 - The `lint` stage shows `Python:Lint:Ruff` and `Python:Lint:MyPy`, and both pass.
 - After a merge request pipeline, the candidate chart is in the development repository and not in the production one.
+- With `.gitlab/release-packages.yml`, the release publishes the listed files and folders under the released version.
 - The next GitLab Release shows the changelog and migration sections of its version, the image digest and the chart details.
 
 ## [1.13.5...1.13.6] - 2026-12-21

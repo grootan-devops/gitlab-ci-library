@@ -7,12 +7,20 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.0.0] - 2026-12-23
 
+### Added
+
+- `.gitlab/release-packages.yml` accepts folders: `.release-packages-publish-rc` packs a `path` that is a folder as `<folder>.tar.gz`, and `Release:Packages:Promote` publishes it with the release. `docs/modules/release-notify.md` describes the file.
+
 ### Removed
 
+- `ADDITIONAL_RELEASE_ARTIFACT` in `common/.gitlab-ci.yml` and `release/.gitlab-ci.yml`. `.gitlab/release-packages.yml` publishes files and folders.
+- The unused `release_asset` field of `.gitlab/release-packages.yml` and `candidate.json`.
 - `Python:Lint:ISort` and `Python:Lint:PyCodeStyle` in `python/.gitlab-ci.yml`. Ruff sorts imports (`I`) and checks style (`E`, `W`), so `Python:Lint:Ruff` ran the same checks a second time, and the settings of the tools could contradict each other.
 
 ### Fixed
 
+- `stable: false` and `required: false` in `.gitlab/release-packages.yml` are respected. `.release-packages-publish-rc` and `Candidate:Register` read them as `true`, so such a package was released, and a missing optional one failed the pipeline.
+- `Candidate:Register` finds a required package that has no `package` name under the name of its `path`, as it is published.
 - The GitLab Release and the Teams card carry the changelog and migration notes of the version again. `Candidate:Register` (`common/.gitlab-ci.yml`) records `Changelog:Check Existence` and `Migration:Check Existence`, so `Release:Upload` restores their files. The image digest and chart details in the notes come from `Image:Promote` and `Chart:Promote`, and name the released versions.
 - `Chart:Push` in `chart/.gitlab-ci.yml` publishes release candidates to the development repository or the `dev` channel. It read `RC_VERSION_SUFFIX`, which `Common:Init` does not export, so candidates went to production and were mirrored to `dev`. It now also recognises `-rc.` in `CHART_PUSH_VERSION`.
 - `Release:Verify` and `Chart:Promote` in `release/.gitlab-ci.yml` log in to a `CHART_REGISTRY` that is the project's own `CI_REGISTRY` with the job's credentials when no chart credentials are set, as `Chart:Push` does.
