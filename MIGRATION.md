@@ -9,7 +9,13 @@ Newer sections are split into **Required** (the upgrade breaks or misbehaves wit
 
 ## 2.1.0
 
-No required action. Projects on `.Python:12` stay on Python 3.12. The default `TOOLKIT_IMAGE_TAG` moved from `2.5.0` to `2.6.0`.
+Projects on `.Python:12` stay on Python 3.12. The default `TOOLKIT_IMAGE_TAG` moved from `2.5.0` to `2.6.0`.
+
+### Required
+
+- **Regenerate `chart/README.md`.** The toolkit moves helm-docs from 1.15.1 to 1.16.1, whose version is in the last line of the
+  file, so `Chart:Check:README` fails until then. Inside `chart/`, with helm-docs 1.16.1:
+  `helm-docs --template-files README.gotmpl --sort-values-order file --document-dependency-values`
 
 ### Recommended
 
@@ -21,7 +27,7 @@ No required action. Projects on `.Python:12` stay on Python 3.12. The default `T
 
 - In a project on `.Python:14`, the log of `Python:Dependency:Download` names CPython 3.14 and shows no download of Python.
 - The toolkit brings uv 0.14.0, Node.js 26.15.1, Java 25.0.5.1, OpenTofu 1.13.13, hadolint 2.17.0, helm-docs 1.16.1, gosec 2.31.0, Biome 2.6.12 and AWS CLI 2.44.8. New lint findings may appear.
-- `Chart:Check:README` still passes. Regenerate `chart/README.md` if the output of the new helm-docs differs.
+- `Chart:Check:README` passes.
 
 ## 2.0.0
 
