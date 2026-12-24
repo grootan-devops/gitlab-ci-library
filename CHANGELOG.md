@@ -15,7 +15,12 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- Updated the default `grootantech/toolkit` in `common/.gitlab-ci.yml` from `2.5.0` to `2.6.0`, which adds Python 3.14 and updates uv 0.14.0, Node.js 26.15.1, Java 25.0.5.1, OpenTofu 1.13.13, hadolint 2.17.0, helm-docs 1.16.1, gosec 2.31.0, Biome 2.6.12 and AWS CLI 2.44.8. `python` and `python3` stay on 3.12.
+- Updated the default `grootantech/toolkit` in `common/.gitlab-ci.yml` from `2.5.0` to `2.6.0`, which adds Python 3.14 and updates uv 0.14.0, Node.js 26.15.1, Java 25.0.5.1, OpenTofu 1.13.13, hadolint 2.17.0, helm-docs 1.16.1, gosec 2.31.0, Biome 2.6.12, Betterleaks 2.0.3 and AWS CLI 2.44.8. `python` and `python3` stay on 3.12.
+- `Git:Secret:Scan` in `secret-scanning/.gitlab-ci.yml` runs Betterleaks 2. It never tries a found secret against its provider, and config files and `.betterleaksignore` need the new format.
+
+### Fixed
+
+- `Git:Secret:Scan` reads the `.betterleaks.toml` or `.gitleaks.toml` of the project again. Since toolkit `2.1.0`, Betterleaks no longer loaded it by itself, so its exceptions had no effect.
 
 ## [2.0.0] - 2026-12-23
 
