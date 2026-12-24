@@ -13,6 +13,7 @@ Projects on `.Python:12` stay on Python 3.12. The default `TOOLKIT_IMAGE_TAG` mo
 
 ### Required
 
+- **GitLab 19.1 or later.** An older GitLab does not know the new `retry` reasons and refuses the pipeline.
 - **Convert the project's `.betterleaks.toml` or `.gitleaks.toml`, if it has one.** The secret scan runs on Betterleaks 2, which
   refuses `allowlist`, `allowlists`, `entropy` and `secretGroup`: the scan fails with "unknown configuration fields". Write
   exceptions as `prefilter` (whole files) or `filter` (single findings), before the first table:

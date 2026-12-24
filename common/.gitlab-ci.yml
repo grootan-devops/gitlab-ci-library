@@ -271,9 +271,13 @@ variables:
     max: 2
     when:
       - runner_system_failure
-      - stuck_or_timeout_failure
+      - stuck_pending_with_matching_runners
+      - stuck_pending_no_matching_runners
+      - no_updates_running
+      - no_updates_canceling
       - runner_unsupported
-      - job_execution_timeout
+      - server_timeout_running
+      - server_timeout_canceling
       - unknown_failure
       - stale_schedule
       - script_failure
@@ -1789,9 +1793,13 @@ default:
     max: 2
     when:
       - runner_system_failure
-      - stuck_or_timeout_failure
+      - stuck_pending_with_matching_runners
+      - stuck_pending_no_matching_runners
+      - no_updates_running
+      - no_updates_canceling
       - runner_unsupported
-      - job_execution_timeout
+      - server_timeout_running
+      - server_timeout_canceling
       - unknown_failure
       - stale_schedule
 
