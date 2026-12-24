@@ -34,7 +34,8 @@ Every container image built by this platform adheres strictly to the **Packaging
    | --- | --- | --- |
    | **Java** | `JAVA_25_MICRO_BASE_IMAGE` | `JAVA_25_MICRO_BASE_IMAGE_REPO` / `_TAG` |
    | **Golang** | `MICRO_ROOT_BASE_IMAGE` | `MICRO_ROOT_BASE_IMAGE_REPO` / `_TAG` |
-   | **Python** | `PYTHON_312_MICRO_BASE_IMAGE` | `PYTHON_312_MICRO_BASE_IMAGE_REPO` / `_TAG` |
+   | **Python 3.12** | `PYTHON_312_MICRO_BASE_IMAGE` | `PYTHON_312_MICRO_BASE_IMAGE_REPO` / `_TAG` |
+   | **Python 3.14** | `PYTHON_314_MICRO_BASE_IMAGE` | `PYTHON_314_MICRO_BASE_IMAGE_REPO` / `_TAG` |
    | **Node.js Backend** | `NODE_JS_24_MICRO_BASE_IMAGE` | `NODE_JS_24_MICRO_BASE_IMAGE_REPO` / `_TAG` |
    | **Node.js Frontend** | `NGINX_MICRO_BASE_IMAGE` | `NGINX_MICRO_BASE_IMAGE_REPO` / `_TAG` |
    | **Multi-stage builder** | `TOOLKIT_BUILD_IMAGE` | `TOOLKIT_BUILD_IMAGE_REPO` / `_TAG` |
@@ -152,7 +153,7 @@ CMD ["/app/api-service"]
 
 ### 3. Python Microservice (FastAPI / Flask / Worker with `uv`)
 
-- **Base Image**: `${PYTHON_312_MICRO_BASE_IMAGE}`
+- **Base Image**: `${PYTHON_312_MICRO_BASE_IMAGE}`, or `${PYTHON_314_MICRO_BASE_IMAGE}` with `.Python:14` for Python 3.14
 - **CI/runtime image distinction**: `Python:Dependency:Download` uses the Python 3.12 CI build image through `.Python:12`; the Dockerfile uses `${PYTHON_312_MICRO_BASE_IMAGE}` as the production runtime.
 - **Storage Strategy**: **Cache-only with a BuildKit bind mount** — no dependency artifacts are uploaded. `Python:Dependency:Download` warms `.uv`, and `Image:Build` restores the same cache key/path for the Docker build. Containerized Python services do not need `Project:Build` unless they separately produce a build artifact.
 - **BuildKit Bind Mount**: The `.uv` cache folder is mounted read-write temporarily via `--mount=type=bind,source=.uv,target=/tmp/.uv,rw`. It is **never copied** into the image filesystem, ensuring zero layer bloat.

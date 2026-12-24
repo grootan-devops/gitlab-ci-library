@@ -7,6 +7,20 @@ To upgrade, apply every section after your pinned version up to the target, olde
 Newer sections are split into **Required** (the upgrade breaks or misbehaves without it),
 **Recommended** (aligns an existing project with the current standards) and **Verify**.
 
+## 2.1.0
+
+No required action. Projects on `.Python:12` stay on Python 3.12. The default `TOOLKIT_IMAGE_TAG` moved from `2.5.0` to `2.6.0`.
+
+### Recommended
+
+- Update every `include` of this library from `2.0.0` to `2.1.0`.
+- A Python 3.14 project extends `.Python:14` in place of `.Python:12` and builds its image from `${PYTHON_314_MICRO_BASE_IMAGE}`.
+  It then drops `uv python install` and `UV_PYTHON_CACHE_DIR`. A project that sets its own `TOOLKIT_IMAGE_TAG` needs `2.6.0` or later.
+
+### Verify
+
+- In a project on `.Python:14`, the log of `Python:Dependency:Download` names CPython 3.14 and shows no download of Python.
+
 ## 2.0.0
 
 ### Required

@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-12-24
+
+### Added
+
+- Python 3.14 next to 3.12:
+  - `.Python:14` in `python/.gitlab-ci.yml`, with `PYTHON_314_BUILD_IMAGE_REPO` / `_TAG` and `UV_PYTHON: "3.14"`.
+  - The build argument `PYTHON_314_MICRO_BASE_IMAGE` in `image/.docker.gitlab-ci.yml`, from `PYTHON_314_MICRO_BASE_IMAGE_REPO` / `_TAG`: `grootantech/micro-python-3-14` `1.0.0`.
+
+### Changed
+
+- Updated the default `grootantech/toolkit` in `common/.gitlab-ci.yml` from `2.5.0` to `2.6.0`, which adds Python 3.14. `python` and `python3` stay on 3.12.
+
 ## [2.0.0] - 2026-12-23
 
 ### Added
