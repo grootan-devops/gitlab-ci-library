@@ -271,6 +271,8 @@ variables:
     max: 2
     when:
       - runner_system_failure
+      - runner_external_dependency_failure
+      - runner_interrupted
       - stuck_pending_with_matching_runners
       - stuck_pending_no_matching_runners
       - no_updates_running
@@ -1793,6 +1795,8 @@ default:
     max: 2
     when:
       - runner_system_failure
+      - runner_external_dependency_failure
+      - runner_interrupted
       - stuck_pending_with_matching_runners
       - stuck_pending_no_matching_runners
       - no_updates_running

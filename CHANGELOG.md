@@ -17,7 +17,7 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Updated the default `grootantech/toolkit` in `common/.gitlab-ci.yml` from `2.5.0` to `2.6.0`, which adds Python 3.14 and updates uv 0.14.0, Node.js 26.15.1, Java 25.0.5.1, OpenTofu 1.13.13, hadolint 2.17.0, helm-docs 1.16.1, gosec 2.31.0, Biome 2.6.12, Betterleaks 2.0.3 and AWS CLI 2.44.8. `python` and `python3` stay on 3.12.
 - `Git:Secret:Scan` in `secret-scanning/.gitlab-ci.yml` runs Betterleaks 2. It never tries a found secret against its provider, and config files and `.betterleaksignore` need the new format.
-- `retry` in `common/.gitlab-ci.yml` names the failure reasons that replace the deprecated `stuck_or_timeout_failure` and `job_execution_timeout`. Jobs are retried in the same cases, without the warnings of GitLab's CI lint. It needs GitLab 19.1 or later.
+- `retry` in `common/.gitlab-ci.yml` names the failure reasons that replace the deprecated `stuck_or_timeout_failure` and `job_execution_timeout`. Jobs are retried in the same cases, without the warnings of GitLab's CI lint. It also names `runner_external_dependency_failure` and `runner_interrupted`, which GitLab 19.1 split off from `runner_system_failure`: a job is retried again when a registry could not be reached or the runner restarted. It needs GitLab 19.1 or later.
 
 ### Fixed
 
