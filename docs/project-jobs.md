@@ -44,7 +44,7 @@ library job, so a Go project declares no wrapper for it.
   `Sonarqube` needs `Project:Build` and `Project:Unit:Test`. Those needs are optional, so a job
   under another name (`Node:Project:Build`) fails nothing: the image builds without the build
   output and the analysis runs without the test reports.
-- **Runtime anchor first, job template second.** `.Node:24`, `.Python:12`, `.Go` and `.Java:25`
+- **Runtime anchor first, job template second.** `.Node:24`, `.Python:12` or `.Python:14`, `.Go` and `.Java:25`
   set `image:` and the cache; the job template sets stage, rules, `needs:` and artifacts.
   `extends:` merges left to right with later entries winning, so the reverse order lets the
   anchor overwrite keys the template owns.

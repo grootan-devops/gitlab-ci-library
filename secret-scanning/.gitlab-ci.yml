@@ -5,15 +5,27 @@ Git:Secret:Scan:
   variables:
     GIT_DEPTH: 0
   script:
-    - RANGE_ARGS=()
+    - SCAN_ARGS=(--validate=false --analyze=false --include merges)
     - |
       if [[ "${CI_PIPELINE_SOURCE}" == "merge_request_event" && -n "${CI_MERGE_REQUEST_DIFF_BASE_SHA}" ]]; then
         echo "Scanning merge request range ${CI_MERGE_REQUEST_DIFF_BASE_SHA}..HEAD"
-        RANGE_ARGS=(--log-opts "${CI_MERGE_REQUEST_DIFF_BASE_SHA}..HEAD")
+        SCAN_ARGS+=(--revision "${CI_MERGE_REQUEST_DIFF_BASE_SHA}..HEAD")
       else
         echo "Scanning full history"
       fi
-    - betterleaks git . "${RANGE_ARGS[@]}" --redact --verbose --no-banner --no-color --platform gitlab --ignore-gitleaks-allow
+    - |
+      if [[ -z "${BETTERLEAKS_CONFIG:-}${BETTERLEAKS_CONFIG_TOML:-}" ]]; then
+        for CONFIG_FILE in .betterleaks.toml .gitleaks.toml; do
+          if [[ -f "${CONFIG_FILE}" ]]; then
+            SCAN_ARGS+=(--config "${CONFIG_FILE}")
+            break
+          fi
+        done
+      fi
+      if [[ -z "${BETTERLEAKS_IGNORE_FILE:-}" && -f .betterleaksignore ]]; then
+        SCAN_ARGS+=(--ignore-file .betterleaksignore)
+      fi
+    - betterleaks git . "${SCAN_ARGS[@]}" --redact --no-banner --no-color --platform gitlab --no-allow-signatures
   needs:
     - job: Common:Init
       artifacts: false

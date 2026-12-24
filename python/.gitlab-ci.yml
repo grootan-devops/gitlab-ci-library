@@ -43,6 +43,15 @@
   extends:
     - .python-common
 
+.Python:14:
+  image:
+    name: ${PYTHON_314_BUILD_IMAGE_REPO}:${PYTHON_314_BUILD_IMAGE_TAG}
+    entrypoint: [""]
+  extends:
+    - .python-common
+  variables:
+    UV_PYTHON: "3.14"
+
 .Python:Dependency:Download:
   stage: prepare
   extends:

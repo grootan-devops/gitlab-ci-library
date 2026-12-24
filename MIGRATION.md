@@ -7,6 +7,53 @@ To upgrade, apply every section after your pinned version up to the target, olde
 Newer sections are split into **Required** (the upgrade breaks or misbehaves without it),
 **Recommended** (aligns an existing project with the current standards) and **Verify**.
 
+## 2.1.0
+
+Projects on `.Python:12` stay on Python 3.12. The default `TOOLKIT_IMAGE_TAG` moved from `2.5.0` to `2.6.0`.
+
+### Required
+
+- **GitLab 19.1 or later.** An older GitLab does not know the new `retry` reasons and refuses the pipeline.
+- **Convert the project's `.betterleaks.toml` or `.gitleaks.toml`, if it has one.** The secret scan runs on Betterleaks 2, which
+  refuses `allowlist`, `allowlists`, `entropy` and `secretGroup`: the scan fails with "unknown configuration fields". Write
+  exceptions as `prefilter` (whole files) or `filter` (single findings), before the first table:
+
+  ```toml
+  prefilter = '''
+  matchesAny(attributes["path"] ?? "", [`(^|/)testdata/`])
+  '''
+  filter = '''
+  finding.secret == "password"
+  || (finding.rule_id in ["generic-api-key"] && matchesAny(attributes["path"] ?? "", [`^docs/`]))
+  '''
+
+  [extend]
+  useDefault = true
+  ```
+
+  A rule with the id of a built-in one now replaces it completely. Check the file with
+  `betterleaks config check --config .betterleaks.toml` ([all changes](https://github.com/betterleaks/betterleaks/blob/v2.0.3/docs/v2_migration.md)).
+- **Replace entries of `.betterleaksignore` that name a commit and a file.** Only SHA-256 fingerprints of the secret itself count;
+  others are skipped with a warning, and their findings return in scans of the full history. For the findings that were
+  accepted before, copy `match.fingerprint` from
+  `betterleaks git . --config .betterleaks.toml --include merges --redact --output report.json`.
+- **Regenerate `chart/README.md`.** The toolkit moves helm-docs from 1.15.1 to 1.16.1, whose version is in the last line of the
+  file, so `Chart:Check:README` fails until then. Inside `chart/`, with helm-docs 1.16.1:
+  `helm-docs --template-files README.gotmpl --sort-values-order file --document-dependency-values`
+
+### Recommended
+
+- Update every `include` of this library from `2.0.0` to `2.1.0`.
+- A Python 3.14 project extends `.Python:14` in place of `.Python:12` and builds its image from `${PYTHON_314_MICRO_BASE_IMAGE}`.
+  It then drops `uv python install` and `UV_PYTHON_CACHE_DIR`. A project that sets its own `TOOLKIT_IMAGE_TAG` needs `2.6.0` or later.
+
+### Verify
+
+- A manual secret scan of the full history passes.
+- In a project on `.Python:14`, the log of `Python:Dependency:Download` names CPython 3.14 and shows no download of Python.
+- The toolkit brings uv 0.14.0, Node.js 26.15.1, Java 25.0.5.1, OpenTofu 1.13.13, hadolint 2.17.0, helm-docs 1.16.1, gosec 2.31.0, Biome 2.6.12, Betterleaks 2.0.3 and AWS CLI 2.44.8. New lint findings may appear.
+- `Chart:Check:README` passes.
+
 ## 2.0.0
 
 ### Required

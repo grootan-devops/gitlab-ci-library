@@ -7,6 +7,10 @@ Consumers define `Python:Dependency:Download` by extending `.Python:12` and
 `PROJECT_CACHE_KEY`; give `Image:Build` a `cache:` block with the same key and path for
 offline dependency installation in the Dockerfile. See the [complete Python example](../examples/python.md).
 
+A Python 3.14 project extends `.Python:14` instead, in every job, and builds its image from
+`${PYTHON_314_MICRO_BASE_IMAGE}`. The anchor sets `UV_PYTHON: "3.14"`, which wins over `.python-version`, so `uv`
+uses the toolkit's Python 3.14 and downloads none.
+
 The `.Python:12` CI anchor uses the toolkit's Python 3.12 build image (not the production
 micro image) and clears its container entrypoint with `entrypoint: [""]`.
 GitLab Runner supplies the shell command; do not override this with `["/bin/bash"]`,
@@ -27,6 +31,7 @@ flowchart LR
 | Job / Template | Type | Stage | Description |
 | --- | --- | --- | --- |
 | `.Python:12` | Template | — | Python 3.12 CI build image + `.uv` cache; entrypoint is cleared for GitLab Runner. |
+| `.Python:14` | Template | — | The same for Python 3.14, with `UV_PYTHON` set to `3.14`. |
 | `.Python:Project:Version:Init` | Template | `.pre` | Extracts version from `pyproject.toml`. |
 | `.Python:Dependency:Download` | Template | `prepare` | Warms `.uv` cache via `uv sync --frozen --no-install-project --no-install-workspace`. |
 | `.Python:Build` | Template | `build` | Compiles wheel/sdist archives to `dist/` via `uv build --offline`. |
@@ -43,6 +48,8 @@ Both `Python:Lint:*` jobs skip the `.venv` and `.uv` directories.
 - A containerised service has no build job: dependencies, then tests.
 - The linters come from the toolkit image and see no installed packages: set
   `ignore_missing_imports = true` for MyPy, or its missing imports fail the job.
+- The linters run on Python 3.12. For a 3.14 project set `python_version = "3.14"` for MyPy and
+  `target-version = "py314"` for Ruff.
 - Ruff also sorts imports and checks style: select its `I`, `E` and `W` rules in `pyproject.toml`. Its default
   selection leaves most of `E` and `W` out.
 
