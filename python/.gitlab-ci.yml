@@ -50,7 +50,6 @@
   extends:
     - .python-common
   variables:
-    # The toolkit also has 3.12, as its default
     UV_PYTHON: "3.14"
 
 .Python:Dependency:Download:
