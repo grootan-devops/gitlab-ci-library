@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.1] - 2026-12-29
+
+### Fixed
+
+- `Python:Lint:MyPy` in `python/.gitlab-ci.yml` installs the project's locked dependencies before it runs. It ran `mypy` in a bare toolkit image, so every project import failed with `import-not-found`, and a plugin such as `pydantic.mypy` failed with `No module named 'pydantic'`. The job now runs `uv sync --frozen --no-install-project --all-extras` and then `uv run --no-sync mypy --python-executable .venv/bin/python`, so mypy and its plugins see the project environment.
+
+### Security
+
+- Updated `NODE_JS_24_MICRO_BASE_IMAGE_TAG` in `common/.gitlab-ci.yml` from `1.3.2` to `1.3.3`. `grootantech/micro-node-24` 1.3.3 replaces the `postcss-selector-parser` bundled in the npm CLI with `7.1.8`, fixing CVE-2026-144684.
+
 ## [2.1.0] - 2026-12-25
 
 ### Added

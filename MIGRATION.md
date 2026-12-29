@@ -7,6 +7,21 @@ To upgrade, apply every section after your pinned version up to the target, olde
 Newer sections are split into **Required** (the upgrade breaks or misbehaves without it),
 **Recommended** (aligns an existing project with the current standards) and **Verify**.
 
+## 2.1.1
+
+No required action.
+
+### Recommended
+
+- Update every `include` of this library from `2.1.0` to `2.1.1`.
+  - Node.js images now build on `grootantech/micro-node-24` `1.3.3`, which no longer carries CVE-2026-144684 (`postcss-selector-parser`).
+  - `Python:Lint:MyPy` now installs the project's dependencies first, so a project that failed it with `import-not-found` or a missing mypy plugin now gets the real type-check result.
+
+### Verify
+
+- If `Python:Lint:MyPy` starts reporting new type errors, they were hidden by the missing imports. They are in the project's own code.
+- The job installs every extra in `pyproject.toml` (`--all-extras`) and the default dependency groups, so mypy can check test code too.
+
 ## 2.1.0
 
 Projects on `.Python:12` stay on Python 3.12. The default `TOOLKIT_IMAGE_TAG` moved from `2.5.0` to `2.6.0`.
