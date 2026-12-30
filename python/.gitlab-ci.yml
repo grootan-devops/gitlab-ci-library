@@ -100,7 +100,8 @@ Python:Lint:MyPy:
     - .python-lint-common
     - .lint-workflow-rules
   script:
-    - mypy --exclude '(\.venv|\.uv)' ${PROJECT_PATH}
+    - uv sync --frozen --no-install-project --all-extras
+    - uv run --no-sync mypy --python-executable .venv/bin/python --exclude '(\.venv|\.uv)' ${PROJECT_PATH}
 
 .Python:Test:Unit:
   stage: test
